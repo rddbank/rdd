@@ -1,0 +1,189 @@
+Privacy Policy – Red Diamond Pay
+
+Effective Date: August 22, 2026
+Website: https://rddbank.com
+
+1. Overview
+Red Diamond Pay is a non-custodial payment processing platform built on the TON blockchain. We do not store user funds, do not act as a financial intermediary, and do not take custody of cryptocurrency assets. Our platform facilitates direct transactions between users while providing essential payment processing infrastructure.
+
+2. Information We Collect
+We collect the following types of information to operate our platform:
+
+2.1 Wallet Information
+- TON wallet addresses (public only)
+- TonConnect authentication data
+- Wallet connection timestamps
+- Network information (testnet/mainnet)
+
+2.2 Transaction Data
+- Transaction hashes and IDs
+- Payment amounts and currency types
+- Timestamps and transaction status
+- Project and product identifiers
+- Callback URLs and webhook endpoints
+
+2.3 Project Management Data
+- Project names and descriptions
+- Payment limits and configurations
+- Currency and network preferences
+- Success/failure URL configurations
+
+2.4 Technical Information
+- IP addresses (for security and fraud prevention)
+- Device information and browser type
+- Operating system and screen resolution
+- Referral URLs and usage patterns
+- Cookies and similar technologies
+
+2.5 Account Information
+- User preferences and language settings
+- Authentication session data
+- Project creation and management activities
+
+3. How We Use Your Information
+We use collected information to:
+
+3.1 Platform Operations
+- Enable wallet authentication via TonConnect
+- Process and track cryptocurrency transactions
+- Provide real-time payment status updates
+- Generate transaction analytics and reports
+- Send webhook callbacks to merchant systems
+
+3.2 Security and Fraud Prevention
+- Detect and prevent fraudulent activities
+- Monitor for suspicious transaction patterns
+- Protect against unauthorized access
+- Verify wallet authenticity
+
+3.3 Service Improvement
+- Analyze usage patterns to improve functionality
+- Debug technical issues and errors
+- Optimize platform performance
+- Develop new features and services
+
+3.4 Legal Compliance
+- Comply with applicable laws and regulations
+- Respond to legal requests and court orders
+- Enforce our Terms of Service
+- Prevent illegal activities on the platform
+
+4. Blockchain Transparency
+All transactions conducted via the TON blockchain are publicly visible on the blockchain ledger. Red Diamond Pay does not control, anonymize, or encrypt blockchain transaction data. Anyone with access to the blockchain can view transaction details including addresses, amounts, and timestamps.
+
+5. Data Sharing and Disclosure
+We do not sell, rent, or trade your personal data. Information may be disclosed only in the following circumstances:
+
+5.1 Service Providers
+- To technical service providers who assist in platform operations
+- Under strict confidentiality agreements
+- Only the minimum data necessary for the specific service
+
+5.2 Legal Requirements
+- When required by law, regulation, or court order
+- To protect our rights, property, or safety
+- To prevent fraud or illegal activities
+- To comply with anti-money laundering (AML) regulations
+
+5.3 Business Transfers
+- In connection with a merger, acquisition, or sale of assets
+- With proper notice and data protection measures
+
+5.4 Blockchain Operations
+- Transaction data is inherently public on the TON blockchain
+- We cannot control third-party access to blockchain information
+
+6. Data Security
+We implement reasonable administrative, technical, and physical safeguards to protect your information:
+
+6.1 Security Measures
+- Encryption of data in transit and at rest
+- Secure authentication protocols via TonConnect
+- Regular security audits and penetration testing
+- Access controls and authentication systems
+- Monitoring for security threats
+
+6.2 Limitations
+Despite our security measures, no system can guarantee complete security. Red Diamond Pay is not responsible for:
+- Losses due to compromised user wallets or private keys
+- Unauthorized access caused by user negligence
+- Security vulnerabilities in third-party services
+- Blockchain network attacks or vulnerabilities
+
+7. Data Retention
+We retain your information only as long as necessary for:
+
+7.1 Platform Operation
+- Active project management and transaction tracking
+- Analytics and reporting functionality
+- Customer support and dispute resolution
+
+7.2 Legal Compliance
+- Meeting regulatory requirements
+- Preserving evidence for legal proceedings
+- Complying with data retention laws
+
+7.3 Retention Periods
+- Transaction data: Retained for the lifetime of associated projects
+- Account data: Retained while account is active
+- Technical logs: Typically retained for 12-24 months
+- Personal data: Deleted upon account closure unless legally required
+
+8. Your Rights and Choices
+Depending on your jurisdiction, you may have the following rights:
+
+8.1 Access and Correction
+- Request access to your personal data
+- Correct inaccurate or incomplete information
+- Update project settings and configurations
+
+8.2 Data Deletion
+- Request deletion of your account and associated data
+- Close projects and remove transaction history
+- Note: Blockchain transaction data cannot be deleted
+
+8.3 Data Portability
+- Export your project data and configurations
+- Transfer data between accounts where technically feasible
+
+8.4 Opt-Out Options
+- Disable analytics and tracking cookies
+- Opt out of marketing communications
+- Manage notification preferences
+
+9. Third-Party Services
+Our platform integrates with third-party services including:
+
+9.1 TonConnect
+- Wallet authentication service
+- Their privacy policy applies to their operations
+
+9.2 TON Blockchain
+- Public blockchain network
+- All transactions are publicly recorded
+
+9.3 Analytics and Monitoring
+- Limited third-party analytics for platform improvement
+- Subject to their respective privacy policies
+
+10. International Data Transfers
+Your information may be transferred to and processed in countries other than your country of residence. We ensure appropriate safeguards are in place to protect your data in accordance with applicable data protection laws.
+
+11. Children's Privacy
+Our service is not intended for individuals under the age of 18. We do not knowingly collect personal information from children. If we become aware of such collection, we will take steps to delete it.
+
+12. Changes to This Privacy Policy
+We may update this Privacy Policy from time to time. Significant changes will be:
+- Posted on our website with a revised effective date
+- Sent via email to registered users (if applicable)
+- Highlighted in the platform interface
+
+Continued use of the service after changes constitutes acceptance of the updated policy.
+
+13. Contact Information
+For questions, concerns, or requests regarding this Privacy Policy, please contact us:
+
+- Website: https://rddbank.com/contact
+- Email: privacy@rddbank.com
+
+We will respond to your inquiries within a reasonable timeframe, typically within 30 days.

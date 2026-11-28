@@ -1,0 +1,15 @@
+{
+  "merchant": {
+    "name": "Steam, user: m4xsos"
+  },
+  "amount": "19.87",
+  "exactAmount": "0.57475",
+  "currency": "USDT",
+  "network": "TON",
+  "address": "0QAjssQwerL5VZwCEu6dnwk1aHpbyTlJGCHiImuD6KEDsdXgfdgdfrw",
+  "orderId": "RDM-2481",
+  "comment": "RDM-2481",
+  "timerSeconds": 1800,
+  "confirmMs": 8000,
+  "helpUrl": "https://t.me/rdd_manager"
+}

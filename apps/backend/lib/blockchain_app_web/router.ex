@@ -1,0 +1,341 @@
+defmodule BlockchainAppWeb.Router do
+  use BlockchainAppWeb, :router
+  require Logger
+
+  # Global OPTIONS handler - catch all OPTIONS requests
+  defp handle_options_globally(conn, _opts) do
+    if conn.method == "OPTIONS" do
+      Logger.info("Global OPTIONS handler: #{conn.request_path}")
+
+      conn
+      |> Plug.Conn.put_resp_header("access-control-allow-origin", "*")
+      |> Plug.Conn.put_resp_header(
+        "access-control-allow-methods",
+        "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+      )
+      |> Plug.Conn.put_resp_header(
+        "access-control-allow-headers",
+        "Content-Type, Accept, Authorization, x-wallet-address"
+      )
+      |> Plug.Conn.put_resp_header("access-control-max-age", "86400")
+      |> send_resp(200, "")
+      |> halt()
+    else
+      conn
+    end
+  end
+
+  pipeline :api do
+    plug :handle_options_globally
+    plug :log_request
+    plug :accepts, ["json"]
+    plug :set_cors_headers
+  end
+
+  # Permission pipelines: layered on top of :api via `pipe_through [:api, :perm_*]`.
+  # The wallet is identified by the `x-wallet-address` header (fallback:
+  # wallet_address/address params).
+  pipeline :perm_projects_read do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:projects, :read}
+  end
+
+  pipeline :perm_projects_create do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:projects, :create}
+  end
+
+  pipeline :perm_projects_update do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:projects, :update}
+  end
+
+  pipeline :perm_projects_delete do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:projects, :delete}
+  end
+
+  pipeline :perm_services_read do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:services, :read}
+  end
+
+  pipeline :perm_services_create do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:services, :create}
+  end
+
+  pipeline :perm_services_update do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:services, :update}
+  end
+
+  pipeline :perm_services_delete do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:services, :delete}
+  end
+
+  pipeline :perm_products_read do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:products, :read}
+  end
+
+  pipeline :perm_products_create do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:products, :create}
+  end
+
+  pipeline :perm_products_update do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:products, :update}
+  end
+
+  pipeline :perm_products_delete do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:products, :delete}
+  end
+
+  pipeline :perm_transactions_read do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:transactions, :read}
+  end
+
+  pipeline :perm_settings_read do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:settings, :read}
+  end
+
+  pipeline :perm_settings_update do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:settings, :update}
+  end
+
+  pipeline :perm_users_read do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:users, :read}
+  end
+
+  pipeline :perm_users_create do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:users, :create}
+  end
+
+  pipeline :perm_users_update do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:users, :update}
+  end
+
+  pipeline :perm_users_delete do
+    plug BlockchainAppWeb.Plugs.RequirePermission, permission: {:users, :delete}
+  end
+
+  # Log all requests for debugging
+  defp log_request(conn, _opts) do
+    Logger.info("API Request: #{conn.method} #{conn.request_path}")
+    conn
+  end
+
+  # Custom CORS plug to avoid duplicate headers
+  defp set_cors_headers(conn, _opts) do
+    Logger.info("set_cors_headers called for: #{conn.method} #{conn.request_path}")
+
+    conn
+    |> Plug.Conn.put_resp_header("access-control-allow-origin", "*")
+    |> Plug.Conn.put_resp_header(
+      "access-control-allow-methods",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    )
+    |> Plug.Conn.put_resp_header(
+      "access-control-allow-headers",
+      "Content-Type, Accept, Authorization, x-wallet-address"
+    )
+    |> Plug.Conn.put_resp_header("access-control-max-age", "86400")
+  end
+
+  api_prefix = Application.compile_env(:blockchain_app, :api_prefix, "")
+  scope_path = if api_prefix == "", do: "/", else: api_prefix
+
+  scope scope_path do
+    pipe_through :api
+
+    # TON Connect ton_proof authentication endpoints
+    post "/ton-proof/payload", BlockchainAppWeb.TonProofController, :payload
+    post "/ton-proof/verify", BlockchainAppWeb.TonProofController, :verify
+
+    # Transaction endpoints (public merchant API)
+    get "/transaction/:id/status", BlockchainAppWeb.TransactionController, :status
+    post "/transaction", BlockchainAppWeb.TransactionController, :create
+    post "/transaction/no_signature", BlockchainAppWeb.TransactionController, :create_no_signature
+    post "/transaction/donation", BlockchainAppWeb.TransactionController, :create_donation
+    get "/transaction/:id/comments", BlockchainAppWeb.TransactionController, :get_comments
+    get "/transaction/:id/redirect", BlockchainAppWeb.TransactionController, :redirect_to_status
+    get "/transaction/:id/info", BlockchainAppWeb.TransactionController, :info
+    get "/widgets", BlockchainAppWeb.TransactionController, :widget_redirect
+    post "/transaction/:id/callback", BlockchainAppWeb.TransactionController, :send_callback
+    post "/transactions/callbacks", BlockchainAppWeb.TransactionController, :send_callbacks
+
+    # Health check
+    get "/health", BlockchainAppWeb.HealthController, :index
+
+    # Reference data (needed by public forms/widgets)
+    get "/networks", BlockchainAppWeb.ProjectsController, :list_networks
+
+    get "/networks/:network_id/currencies",
+        BlockchainAppWeb.ProjectsController,
+        :list_currencies_by_network
+
+    # Admin: current wallet's permission mask (open, returns zeros without wallet)
+    scope "/admin" do
+      get "/me", BlockchainAppWeb.AdminController, :me
+
+      # Read-only MCP JSON-RPC endpoint for AI clients
+      post "/mcp", BlockchainAppWeb.McpController, :call
+    end
+
+    scope "/admin" do
+      pipe_through :perm_users_read
+      get "/users", BlockchainAppWeb.AdminController, :index
+    end
+
+    scope "/admin" do
+      pipe_through :perm_users_create
+      post "/users", BlockchainAppWeb.AdminController, :create
+    end
+
+    scope "/admin" do
+      pipe_through :perm_users_update
+      patch "/users/:id", BlockchainAppWeb.AdminController, :update
+      put "/users/:id", BlockchainAppWeb.AdminController, :update
+    end
+
+    scope "/admin" do
+      pipe_through :perm_users_delete
+      delete "/users/:id", BlockchainAppWeb.AdminController, :delete
+    end
+
+    scope "/admin/settings" do
+      pipe_through :perm_settings_read
+      get "/database", BlockchainAppWeb.AdminController, :show_database
+    end
+
+    scope "/admin/settings" do
+      pipe_through :perm_settings_update
+      put "/database", BlockchainAppWeb.AdminController, :update_database
+      patch "/database", BlockchainAppWeb.AdminController, :update_database
+    end
+
+    scope "/admin/widgets" do
+      pipe_through :perm_projects_read
+      get "/", BlockchainAppWeb.WidgetsController, :index
+    end
+
+    scope "/admin/widgets" do
+      pipe_through :perm_projects_create
+      post "/", BlockchainAppWeb.WidgetsController, :create
+    end
+
+    scope "/admin/widgets" do
+      pipe_through :perm_projects_update
+      patch "/:widget_uid", BlockchainAppWeb.WidgetsController, :update
+      put "/:widget_uid", BlockchainAppWeb.WidgetsController, :update
+    end
+
+    scope "/admin/widgets" do
+      pipe_through :perm_projects_delete
+      delete "/:widget_uid", BlockchainAppWeb.WidgetsController, :delete
+    end
+  end
+
+  # Dashboard read endpoints
+  scope scope_path do
+    pipe_through [:api, :perm_projects_read]
+
+    get "/projects/wallet/:address", BlockchainAppWeb.ProjectsController, :by_wallet
+    get "/projects/:project_uid/stats", BlockchainAppWeb.ProjectsController, :stats
+  end
+
+  scope scope_path do
+    pipe_through [:api, :perm_transactions_read]
+
+    get "/transactions", BlockchainAppWeb.TransactionController, :index
+    post "/transactions", BlockchainAppWeb.TransactionController, :index
+  end
+
+  # Dashboard write endpoints
+  scope scope_path do
+    pipe_through [:api, :perm_projects_create]
+    post "/projects", BlockchainAppWeb.ProjectsController, :create
+  end
+
+  scope scope_path do
+    pipe_through [:api, :perm_projects_update]
+
+    patch "/projects/:project_uid", BlockchainAppWeb.ProjectsController, :update
+    put "/projects/:project_uid/settings", BlockchainAppWeb.ProjectsController, :update_settings
+    patch "/projects/:project_uid/settings", BlockchainAppWeb.ProjectsController, :update_settings
+  end
+
+  scope scope_path do
+    pipe_through [:api, :perm_projects_delete]
+    delete "/projects/:project_uid", BlockchainAppWeb.ProjectsController, :delete
+  end
+
+  # Service endpoints (dev mode only)
+  if Application.compile_env(:blockchain_app, :dev_routes) do
+    scope scope_path do
+      pipe_through [:api, :perm_services_read]
+
+      get "/services", BlockchainAppWeb.ServicesController, :index
+      get "/services/:service_uid", BlockchainAppWeb.ServicesController, :show
+
+      get "/services/:service_uid/transactions",
+          BlockchainAppWeb.ServicesController,
+          :transactions
+    end
+
+    scope scope_path do
+      pipe_through [:api, :perm_services_create]
+
+      post "/services", BlockchainAppWeb.ServicesController, :create
+
+      post "/services/:service_uid/transactions",
+           BlockchainAppWeb.ServicesController,
+           :create_transaction
+    end
+
+    scope scope_path do
+      pipe_through [:api, :perm_services_update]
+      patch "/services/:service_uid", BlockchainAppWeb.ServicesController, :update
+    end
+
+    scope scope_path do
+      pipe_through [:api, :perm_services_delete]
+      delete "/services/:service_uid", BlockchainAppWeb.ServicesController, :delete
+    end
+  end
+
+  # Product endpoints (dev mode only)
+  if Application.compile_env(:blockchain_app, :dev_routes) do
+    scope scope_path do
+      pipe_through [:api, :perm_products_read]
+
+      get "/products", BlockchainAppWeb.ProductsController, :index
+      get "/products/:product_uid", BlockchainAppWeb.ProductsController, :show
+
+      get "/products/:product_uid/transactions",
+          BlockchainAppWeb.ProductsController,
+          :transactions
+    end
+
+    scope scope_path do
+      pipe_through [:api, :perm_products_create]
+
+      post "/products", BlockchainAppWeb.ProductsController, :create
+
+      post "/products/:product_uid/transactions",
+           BlockchainAppWeb.ProductsController,
+           :create_transaction
+    end
+
+    scope scope_path do
+      pipe_through [:api, :perm_products_update]
+      patch "/products/:product_uid", BlockchainAppWeb.ProductsController, :update
+    end
+
+    scope scope_path do
+      pipe_through [:api, :perm_products_delete]
+      delete "/products/:product_uid", BlockchainAppWeb.ProductsController, :delete
+    end
+  end
+
+  # Enable Swoosh mailbox preview in development
+  if Application.compile_env(:blockchain_app, :dev_routes) do
+    scope "/dev" do
+      pipe_through [:fetch_session, :protect_from_forgery]
+
+      forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+  end
+end

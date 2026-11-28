@@ -1,0 +1,24 @@
+{
+  "name": "pay-platform",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/pay"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=web",
+    "dev:local": "npm run dev:local --workspace=web",
+    "dev:prod": "npm run dev:prod --workspace=web",
+    "dev:mock": "npm run dev:mock --workspace=web",
+    "pay:dev": "npm run dev --workspace=pay",
+    "pay:build": "npm run build --workspace=pay",
+    "build": "npm run build --workspace=web",
+    "start": "npm run start --workspace=web",
+    "lint": "npm run lint --workspace=web",
+    "format": "npm run format --workspace=web",
+    "backend:setup": "cd apps/backend && mix deps.get && mix ecto.setup",
+    "backend:dev": "cd apps/backend && mix phx.server",
+    "backend:test": "cd apps/backend && mix test"
+  }
+}

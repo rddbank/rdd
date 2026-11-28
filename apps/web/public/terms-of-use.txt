@@ -1,0 +1,105 @@
+Terms of Service – Red Diamond Pay
+
+Effective Date: August 22, 2026
+Website: https://rddbank.com
+
+1. Introduction
+Welcome to Red Diamond Pay. By accessing or using our payment processing platform, including cryptocurrency payment services on the TON blockchain, you agree to these Terms of Service. If you do not agree with these terms, you must not use the service.
+
+2. Nature of Services
+Red Diamond Pay provides a comprehensive payment processing platform that enables:
+- Creation and management of payment projects
+- Processing of cryptocurrency transactions via TON blockchain
+- Integration with TonConnect wallet authentication
+- Payment tracking and analytics
+- Product and service payment processing
+- Fundraising and donation campaign management
+- Multi-network support and transaction monitoring
+
+Red Diamond Pay acts as a technical interface between merchants and the TON blockchain. We do not take custody of funds, do not store user assets, and do not act as a financial institution or payment processor in the traditional sense.
+
+3. User Responsibilities
+You must be at least 18 years old to use the service.
+You are solely responsible for:
+- Your cryptocurrency wallet security and private keys
+- All transaction activity conducted through your account
+- Maintaining the security of your authentication credentials
+- Verifying all transaction details before confirmation
+- Compliance with all applicable laws and regulations in your jurisdiction
+
+You agree to use the service only for lawful purposes and acknowledge that Red Diamond Pay has no control over blockchain transactions once they are initiated.
+
+4. Account and Authentication
+- You must connect a compatible TON wallet via TonConnect to access the service
+- You are responsible for all activities that occur under your wallet connection
+- You must notify us immediately of any unauthorized access to your account
+- We reserve the right to suspend accounts that violate these terms or engage in suspicious activity
+
+5. Transactions and Payments
+- All payments are processed through the TON blockchain network
+- Transaction fees are determined by the network and paid directly by users
+- Cryptocurrency transactions are irreversible once confirmed on the blockchain
+- You must verify all payment details including amounts, addresses, and network parameters
+- Red Diamond Pay provides transaction tracking but cannot cancel or reverse confirmed blockchain transactions
+
+6. Project Management
+When creating payment projects, you agree to:
+- Provide accurate and truthful project information
+- Set appropriate payment limits and parameters
+- Use callback URLs and webhooks responsibly
+- Maintain the security of your project settings
+- Comply with all applicable payment processing regulations
+
+7. Products and Services
+For merchants using our product and service payment features:
+- You are responsible for product/service descriptions and pricing
+- You must deliver goods/services as described
+- Refund policies are solely your responsibility
+- Red Diamond Pay is not responsible for disputes between merchants and customers
+
+8. Fundraising and Donations
+For fundraising and donation campaigns:
+- You must accurately represent your campaign purpose
+- You are responsible for compliance with fundraising regulations in your jurisdiction
+- Campaign goals and fund usage must be transparent
+- Red Diamond Pay does not endorse or verify fundraising campaigns
+
+9. No Financial or Legal Advice
+Red Diamond Pay does not provide financial, investment, legal, or tax advice. You are solely responsible for:
+- Evaluating the risks associated with cryptocurrency transactions
+- Understanding tax implications of your transactions
+- Complying with relevant financial regulations
+- Making informed decisions about payment processing
+
+10. Limitation of Liability
+To the maximum extent permitted by law, Red Diamond Pay is not liable for:
+- Loss of funds due to user error, incorrect addresses, or lost private keys
+- Blockchain network failures, delays, congestion, or forks
+- Unauthorized access to user wallets or accounts
+- Third-party service interruptions or failures
+- Any indirect, incidental, special, or consequential damages
+- Business interruption or loss of profits
+
+Use of the service is at your own risk.
+
+11. Intellectual Property
+All content, software, designs, and materials on the platform are the property of Red Diamond Pay or its licensors. Unauthorized use, reproduction, or distribution is prohibited.
+
+12. Service Availability
+We strive to maintain high service availability but do not guarantee uninterrupted access. We may suspend service for maintenance, updates, or technical issues without prior notice.
+
+13. Termination
+Red Diamond Pay may suspend or terminate your access to the service at any time if:
+- These Terms of Service are violated
+- Your account is used for fraudulent or illegal activities
+- Required by law or regulatory authorities
+- The service is discontinued
+
+14. Modifications
+We reserve the right to modify these Terms of Service at any time. Continued use of the service after modifications constitutes acceptance of the updated terms.
+
+15. Governing Law and Dispute Resolution
+These Terms are governed by the laws of the applicable jurisdiction where Red Diamond Pay operates. Any disputes shall be resolved through binding arbitration in accordance with the rules of the relevant arbitration association.
+
+16. Contact
+For questions about these Terms of Service, please contact us via https://rddbank.com/contact

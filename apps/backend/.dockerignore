@@ -1,0 +1,15 @@
+deps/
+_build/
+cover/
+doc/
+/tmp/
+*.ez
+erl_crash.dump
+.env
+.env.*
+!.env.example
+.git
+*.tar
+Dockerfile
+.dockerignore
+README.md

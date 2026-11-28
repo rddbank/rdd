@@ -1,0 +1,8 @@
+{
+  "folders": [
+    { "path": "apps/web" },
+    { "path": "apps/pay" },
+    { "path": "apps/backend" }
+  ],
+  "settings": {}
+}

@@ -1,0 +1,293 @@
+@import "tailwindcss";
+
+@font-face {
+	font-family: "Onest";
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/pay/fonts/onest-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
+		U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+		U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Onest";
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/pay/fonts/onest-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+		U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+		U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+		U+A720-A7FF;
+}
+
+@font-face {
+	font-family: "Onest";
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/pay/fonts/onest-cyrillic.woff2") format("woff2");
+	unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+	font-family: "Onest";
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url("/pay/fonts/onest-cyrillic-ext.woff2") format("woff2");
+	unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F,
+		U+FE2E-FE2F;
+}
+
+@theme {
+	--color-primary: #fb3747;
+	--color-btn: #d92a3a;
+	--color-foreground: #f5f5f5;
+	--color-background: #09090b;
+	--color-secondary: #3f3f46;
+	--color-muted-foreground: #fafafa;
+	--default-font-family: "Onest", system-ui, sans-serif;
+	--font-sans: "Onest", system-ui, sans-serif;
+}
+
+html,
+body {
+	min-height: 100%;
+	margin: 0;
+	padding: 0;
+	/* Once, on the root: macOS renders this face heavier than intended.
+	   Per-component smoothing was used before and made the site inconsistent. */
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* ---- Paper prototype polish (scoped to the payment flow) ---- */
+.paper-stage {
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+	color-scheme: dark;
+}
+/* The distortion wave is a full-screen canvas. Its rim is the only part we
+   keep: the middle stays with the real view. */
+.paper-stage ::selection {
+	background: #fb3747;
+	color: #fff;
+}
+.paper-stage input {
+	caret-color: #ffffff;
+}
+/* Pressable: instant press feedback; hover only on fine pointers so
+   touch taps never stick in a faded state. */
+.paper-press {
+	transition:
+		transform 150ms ease-out,
+		opacity 150ms ease-out,
+		background-color 150ms ease-out;
+}
+.paper-press:active {
+	transform: scale(0.98);
+}
+@media (hover: hover) and (pointer: fine) {
+	.paper-press-dim:hover {
+		opacity: 0.9;
+	}
+	.paper-press-tint:hover {
+		background-color: rgb(255 255 255 / 0.05);
+	}
+}
+.paper-press-tint:active {
+	background-color: rgb(255 255 255 / 0.1);
+}
+/* Copy confirmation: the outgoing and incoming icons overlap and cross-fade
+   in place, so the control never flashes empty. */
+.paper-stage .paper-copy-state {
+	opacity: 0;
+	transform: scale(0.25);
+	filter: blur(4px);
+	transition:
+		opacity 150ms ease-out,
+		transform 150ms ease-out,
+		filter 150ms ease-out;
+}
+.paper-stage .paper-copy-state[data-visible="true"] {
+	opacity: 1;
+	transform: scale(1);
+	filter: blur(0);
+}
+@keyframes paper-copy-label-in {
+	from {
+		opacity: 0;
+		transform: translateY(2px);
+	}
+}
+.paper-stage .paper-copy-label {
+	animation: paper-copy-label-in 150ms ease-out;
+}
+/* The countdown ring drains continuously between one-second ticks. */
+.paper-stage .paper-ring {
+	transition: stroke-dashoffset 1s linear;
+}
+/* QR/address swap enter (mount/unmount, so @starting-style). */
+.paper-stage .paper-swap {
+	transition:
+		opacity 200ms ease-out,
+		transform 200ms ease-out;
+}
+@starting-style {
+	.paper-stage .paper-swap {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+/* Status icon entrance: from an already-shaped default, never scale(0). */
+@keyframes paper-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.9);
+	}
+}
+.paper-stage .paper-pop {
+	animation: paper-pop 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* Pending "working" breath — the only looped moment on these pages. */
+@keyframes paper-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.72;
+	}
+}
+.paper-stage .paper-pulse {
+	animation: paper-pulse 1.6s ease-in-out infinite;
+}
+/* Language list scrollbar, themed instead of browser-default. */
+.paper-stage .paper-scroll {
+	scrollbar-width: thin;
+	scrollbar-color: rgb(255 255 255 / 0.1) transparent;
+}
+.paper-stage .paper-scroll::-webkit-scrollbar {
+	width: 8px;
+}
+.paper-stage .paper-scroll::-webkit-scrollbar-track {
+	background: transparent;
+}
+.paper-stage .paper-scroll::-webkit-scrollbar-thumb {
+	background: rgb(255 255 255 / 0.1);
+	border-radius: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.paper-stage .paper-swap,
+	.paper-stage .paper-copy-state,
+	.paper-stage .paper-ring {
+		transition: none;
+	}
+	.paper-stage .paper-pop,
+	.paper-stage .paper-pulse,
+	.paper-stage .paper-copy-label {
+		animation: none;
+	}
+	.paper-stage .paper-press {
+		transition: none;
+	}
+	.paper-stage .paper-press:active {
+		transform: none;
+	}
+}
+
+/* ---- Paper pages ---- */
+/* The paper pages never scroll sideways, whatever the window does. */
+body:has(.paper-stage) {
+	overflow-x: clip;
+}
+
+/* The confirmation arrives first; its actions and the receipt details
+   join it a moment later, in the flow of the page. */
+@keyframes paper-rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.paper-rise {
+	animation: paper-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* The live UI sits in the wave's overlay: never leave it frozen at the
+   first frame of its reveal animation. */
+[data-dw-layer="overlay"] .paper-rise {
+	animation: none !important;
+	opacity: 1 !important;
+	transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.paper-rise {
+		animation: none;
+	}
+}
+
+/* The checkmark lands first, at the centre, and the wave leaves from it. */
+@keyframes result-mark {
+	from {
+		opacity: 0;
+		transform: scale(0.4);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+.result-mark {
+	animation: result-mark 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+/* Everything else joins only after the wave has passed. */
+@keyframes result-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.result-reveal {
+	animation: result-reveal 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* The amount and the purpose ease in while the wave is still travelling. */
+@keyframes wave-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.wave-reveal {
+	animation: wave-reveal 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.result-mark,
+	.result-reveal,
+	.wave-reveal {
+		animation: none;
+	}
+}

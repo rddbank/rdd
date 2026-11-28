@@ -1,0 +1,704 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-plate: var(--plate);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-surface-inverted: var(--surface-inverted);
+  --color-surface-inverted-foreground: var(--surface-inverted-foreground);
+  --color-surface-inverted-header-hover: var(--surface-inverted-header-hover);
+  --color-surface-header-hover: var(--surface-header-hover);
+  --radius-xxs: 0.125rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: calc(var(--radius) - 0.25rem);
+  --radius-md: calc(var(--radius) - 0.125rem);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 0.125rem);
+  --radius-2xl: calc(var(--radius) + 0.25rem);
+  --radius-3xl: calc(var(--radius) + 0.375rem);
+  --radius-4xl: 1.25rem;
+  --radius-5xl: 1.5rem;
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-overlay: var(--overlay);
+  --color-wallet-avatar: var(--wallet-avatar);
+  --color-wallet-avatar-foreground: var(--wallet-avatar-foreground);
+  --font-sans:
+    var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+:root {
+  --radius: 0.625rem;
+  --icon-stroke: 2;
+  --table-row-height: 2.8125rem;
+  --table-row-height-compact: 2.3125rem;
+  /* Seed: primitives. Raw values live only in this block. Neutral = cool gray, Linear-like blue cast. */
+  --white: oklch(1 0 0);
+  --neutral-50: oklch(0.9851 0.0025 286);
+  --neutral-100: oklch(0.9612 0.0025 286);
+  --neutral-200: oklch(0.9158 0.0025 286);
+  --neutral-300: oklch(0.8421 0.0025 286);
+  --neutral-400: oklch(0.6606 0.0029 286.32);
+  --neutral-500: oklch(0.5278 0.0027 286);
+  --neutral-600: oklch(0.4091 0.0026 286);
+  --neutral-700: oklch(0.325 0.0025 286);
+  --neutral-800: oklch(0.2686 0.0024 286);
+  --neutral-900: oklch(0.2264 0.0023 286);
+  --neutral-925: oklch(0.173 0.0023 286);
+  --neutral-950: oklch(0.1403 0.0022 286.11);
+  --black-10: oklch(0 0 0 / 10%);
+  --white-10: oklch(1 0 0 / 10%);
+  --white-15: oklch(1 0 0 / 15%);
+  --red-300: oklch(0.8 0.14 22);
+  --red-500: oklch(0.6538 0.2325 22.93);
+  --red-600: oklch(0.55 0.2 25);
+  --green-300: oklch(0.88 0.14 162);
+  --green-400: oklch(0.78 0.16 162);
+  --green-500: oklch(0.7 0.16 162.48);
+  --green-600: oklch(0.5 0.12 163);
+  --amber-300: oklch(0.9 0.13 82);
+  --amber-400: oklch(0.82 0.16 82);
+  --amber-500: oklch(0.78 0.16 72);
+  --amber-600: oklch(0.53 0.13 68);
+  --blue-300: oklch(0.82 0.1 256);
+  --blue-400: oklch(0.72 0.14 256);
+  --blue-500: oklch(0.62 0.18 258);
+  --blue-600: oklch(0.5 0.16 258);
+  --blue-700: oklch(0.488 0.243 264.376);
+  --chart-amber: oklch(0.769 0.188 70.08);
+  --chart-coral: oklch(0.645 0.246 16.439);
+  --chart-cyan: oklch(0.6 0.118 184.704);
+  --chart-magenta: oklch(0.627 0.265 303.9);
+  --chart-orange: oklch(0.646 0.222 41.116);
+  --chart-steel: oklch(0.398 0.07 227.392);
+  --chart-teal: oklch(0.696 0.17 162.48);
+  --chart-yellow: oklch(0.828 0.189 84.429);
+
+  /* Semantic: light theme. Only aliases to seed tokens. */
+  --background: var(--neutral-100);
+  --plate: var(--neutral-50);
+  --foreground: var(--neutral-950);
+  --card: var(--white);
+  --card-foreground: var(--neutral-950);
+  --popover: var(--white);
+  --popover-foreground: var(--neutral-950);
+  --primary: var(--neutral-900);
+  --primary-foreground: var(--neutral-50);
+  --secondary: var(--neutral-200);
+  --secondary-foreground: var(--neutral-900);
+  --muted: var(--neutral-200);
+  --muted-foreground: var(--neutral-500);
+  --accent: var(--neutral-200);
+  --accent-foreground: var(--neutral-900);
+  --destructive: var(--red-600);
+  --success: var(--green-500);
+  --success-foreground: var(--green-600);
+  --warning: var(--amber-500);
+  --warning-foreground: var(--amber-600);
+  --info: var(--blue-500);
+  --info-foreground: var(--blue-600);
+  --border: var(--neutral-200);
+  --input: var(--neutral-200);
+  --ring: var(--neutral-400);
+  --chart-1: var(--chart-orange);
+  --chart-2: var(--chart-cyan);
+  --chart-3: var(--chart-steel);
+  --chart-4: var(--chart-yellow);
+  --chart-5: var(--chart-amber);
+  --surface-inverted: var(--neutral-900);
+  --surface-inverted-foreground: var(--neutral-50);
+  --surface-inverted-header-hover: var(--neutral-700);
+  --surface-header-hover: var(--neutral-200);
+  --sidebar: var(--neutral-100);
+  --sidebar-foreground: var(--neutral-950);
+  --sidebar-primary: var(--neutral-900);
+  --sidebar-primary-foreground: var(--neutral-50);
+  --sidebar-accent: var(--neutral-200);
+  --sidebar-accent-foreground: var(--neutral-900);
+  --sidebar-border: var(--neutral-200);
+  --sidebar-ring: var(--neutral-400);
+  --overlay: var(--black-10);
+
+  /* Component tokens. */
+  --wallet-avatar: var(--red-500);
+  --wallet-avatar-foreground: var(--white);
+}
+
+.dark {
+  --background: var(--neutral-950);
+  --plate: var(--neutral-925);
+  --foreground: var(--neutral-50);
+  --card: var(--neutral-900);
+  --card-foreground: var(--neutral-50);
+  --popover: var(--neutral-900);
+  --popover-foreground: var(--neutral-50);
+  --primary: var(--neutral-200);
+  --primary-foreground: var(--neutral-900);
+  --secondary: var(--neutral-800);
+  --secondary-foreground: var(--neutral-50);
+  --muted: var(--neutral-800);
+  --muted-foreground: var(--neutral-400);
+  --accent: var(--neutral-800);
+  --accent-foreground: var(--neutral-50);
+  --destructive: var(--red-300);
+  --success: var(--green-400);
+  --success-foreground: var(--green-300);
+  --warning: var(--amber-400);
+  --warning-foreground: var(--amber-300);
+  --info: var(--blue-400);
+  --info-foreground: var(--blue-300);
+  --border: var(--neutral-800);
+  --input: var(--white-15);
+  --ring: var(--neutral-500);
+  --chart-1: var(--blue-700);
+  --chart-2: var(--chart-teal);
+  --chart-3: var(--chart-amber);
+  --chart-4: var(--chart-magenta);
+  --chart-5: var(--chart-coral);
+  --surface-inverted: var(--neutral-50);
+  --surface-inverted-foreground: var(--neutral-950);
+  --surface-inverted-header-hover: var(--neutral-200);
+  --surface-header-hover: var(--neutral-700);
+  --sidebar: var(--neutral-900);
+  --sidebar-foreground: var(--neutral-50);
+  --sidebar-primary: var(--blue-700);
+  --sidebar-primary-foreground: var(--neutral-50);
+  --sidebar-accent: var(--neutral-800);
+  --sidebar-accent-foreground: var(--neutral-50);
+  --sidebar-border: var(--white-10);
+  --sidebar-ring: var(--neutral-500);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+    background-color: var(--border);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--foreground) 25%, transparent);
+  }
+}
+
+/* Scrollable table card: only the rows scroll, the header stays pinned. */
+@layer components {
+  .table-scroll {
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 0.375rem);
+    background-color: var(--card);
+    overscroll-behavior: none;
+  }
+
+  .table-scroll thead {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background-color: var(--plate);
+  }
+
+  .table-scroll thead tr,
+  .table-scroll thead tr:hover {
+    background-color: var(--plate);
+  }
+
+  /* Flat table: full-bleed to the plate, no card, no fills. */
+  .table-scroll.table-flat {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+}
+
+/* Table grid: horizontal rules only, cells centered, no rounding. */
+.table-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-grid [data-slot="table-head"],
+.table-grid [data-slot="table-cell"] {
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.table-grid [data-slot="table-head"] {
+  border-top: 1px solid var(--border);
+}
+
+.table-grid tfoot [data-slot="table-cell"] {
+  border-top: 1px solid var(--border);
+}
+
+.table-grid [data-slot="table-row"] {
+  border-bottom: 0;
+}
+
+/* Virtualization spacers must stay invisible. */
+.table-grid [data-slot="table-row"][aria-hidden="true"]
+  > [data-slot="table-cell"] {
+  border: 0;
+}
+
+/* Pinned header and footer need an opaque surface over the scrolling rows. */
+.table-grid thead,
+.table-grid thead tr,
+.table-grid tfoot,
+.table-grid tfoot tr {
+  background-color: var(--plate);
+}
+
+/* Body rows highlight on hover. */
+.table-grid [data-slot="table-body"]
+  [data-slot="table-row"]:hover
+  > [data-slot="table-cell"] {
+  background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+
+/* Header rows keep the header background on hover; only body rows react. */
+[data-slot="table-header"] tr[data-slot="table-row"]:hover {
+  background-color: inherit;
+}
+
+/* Opening a column menu must not tint the header row. */
+[data-slot="table-header"] tr[data-slot="table-row"]:has([aria-expanded]) {
+  background-color: inherit;
+}
+
+/* Native number inputs: hide the OS stepper, keep shadcn styling. */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Keep the fixed sidebar in sync with the resizable panel while dragging. */
+[data-sidebar-resizable="true"] [data-slot="sidebar-gap"],
+[data-sidebar-resizable="true"] [data-slot="sidebar-container"] {
+  transition: none;
+}
+
+/* Collapse/expand: the panel's flex-grow is the layout driver, so the sidebar
+   and the content area move together. Disabled while dragging (the pointer is
+   the driver there) and under reduced motion. */
+[data-sidebar-resizable="true"] [data-panel] {
+  transition: flex-grow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-sidebar-resizable="true"]:has([data-separator="active"]) [data-panel] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sidebar-resizable="true"] [data-panel] {
+    transition: none;
+  }
+}
+
+/* Live transaction rows: short status tint on changed rows that are in view. */
+@keyframes tx-row-flash {
+  from {
+    background-color: color-mix(
+      in oklab,
+      var(--tx-row-tint, var(--muted-foreground)) 14%,
+      transparent
+    );
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.tx-row-live {
+  --tx-row-tint: var(--muted-foreground);
+  animation: tx-row-flash 700ms ease-out;
+}
+
+.tx-row-live[data-status="pending"] {
+  --tx-row-tint: var(--warning);
+}
+
+.tx-row-live[data-status="processing"] {
+  --tx-row-tint: var(--info);
+}
+
+.tx-row-live[data-status="confirmed"],
+.tx-row-live[data-status="success"],
+.tx-row-live[data-status="completed"] {
+  --tx-row-tint: var(--success);
+}
+
+.tx-row-live[data-status="failed"] {
+  --tx-row-tint: var(--destructive);
+}
+
+/* New live rows: one short enter transition, no looping motion. */
+@keyframes tx-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tx-row-enter {
+  animation: tx-row-enter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Status changes: the status chip re-enters with a short scale/fade. */
+@keyframes status-change-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.status-change-enter {
+  position: relative;
+  border-radius: var(--radius-sm);
+  animation: status-change-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.status-change-enter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: color-mix(
+    in oklab,
+    var(--status-color, var(--foreground)) 18%,
+    transparent
+  );
+  animation: status-change-bg 700ms ease-out forwards;
+}
+
+@keyframes status-change-bg {
+  to {
+    background-color: transparent;
+  }
+}
+
+.status-change-pending {
+  --status-color: var(--warning);
+}
+
+.status-change-processing {
+  --status-color: var(--info);
+}
+
+.status-change-success {
+  --status-color: var(--success);
+}
+
+.status-change-failed {
+  --status-color: var(--destructive);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-row-live,
+  .tx-row-enter,
+  .status-change-enter {
+    animation: none;
+  }
+
+  .status-change-enter::after {
+    animation: none;
+  }
+}
+
+/* Page reveal: smooth fade-up on initial load. Uses @starting-style so modern
+   browsers animate without JavaScript; older browsers fall back to the
+   data-mounted attribute pattern via PageReveal. Only transform + opacity
+   animate (GPU-accelerated, no layout/paint). */
+@keyframes page-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-reveal {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  @starting-style {
+    /* biome-ignore lint/suspicious/noDuplicateProperties: @starting-style intentionally resets animated properties */
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Staggered children: each item enters slightly after the previous one.
+   Delays stay short (35ms steps) so the whole list feels fast. */
+.stagger-list > * {
+  opacity: 1;
+  transform: translateY(6px);
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  @starting-style {
+    /* biome-ignore lint/suspicious/noDuplicateProperties: @starting-style intentionally resets animated properties */
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.stagger-list > *:nth-child(1) {
+  transition-delay: 0ms;
+}
+.stagger-list > *:nth-child(2) {
+  transition-delay: 35ms;
+}
+.stagger-list > *:nth-child(3) {
+  transition-delay: 70ms;
+}
+.stagger-list > *:nth-child(4) {
+  transition-delay: 105ms;
+}
+.stagger-list > *:nth-child(5) {
+  transition-delay: 140ms;
+}
+.stagger-list > *:nth-child(6) {
+  transition-delay: 175ms;
+}
+.stagger-list > *:nth-child(7) {
+  transition-delay: 210ms;
+}
+.stagger-list > *:nth-child(8) {
+  transition-delay: 245ms;
+}
+
+/* Table rows reveal on page load. */
+.table-reveal [data-slot="table-row"] {
+  opacity: 1;
+  transform: translateY(6px);
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  @starting-style {
+    /* biome-ignore lint/suspicious/noDuplicateProperties: @starting-style intentionally resets animated properties */
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.table-reveal [data-slot="table-row"]:nth-child(1) {
+  transition-delay: 0ms;
+}
+.table-reveal [data-slot="table-row"]:nth-child(2) {
+  transition-delay: 30ms;
+}
+.table-reveal [data-slot="table-row"]:nth-child(3) {
+  transition-delay: 60ms;
+}
+.table-reveal [data-slot="table-row"]:nth-child(4) {
+  transition-delay: 90ms;
+}
+.table-reveal [data-slot="table-row"]:nth-child(5) {
+  transition-delay: 120ms;
+}
+
+/* Older-browser fallback: PageReveal sets data-mounted="true" on mount,
+   then children transition from their @starting-style hidden state. */
+[data-mounted="true"] .page-reveal[data-mounted="false"],
+[data-mounted="true"] .stagger-list > [data-mounted="false"],
+[data-mounted="true"]
+  .table-reveal
+  [data-slot="table-row"][data-mounted="false"] {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+[data-mounted="true"] .page-reveal[data-mounted="true"],
+[data-mounted="true"] .stagger-list > [data-mounted="true"],
+[data-mounted="true"]
+  .table-reveal
+  [data-slot="table-row"][data-mounted="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-reveal,
+  .stagger-list > *,
+  .table-reveal [data-slot="table-row"] {
+    animation: none;
+    transition: none;
+  }
+
+  [data-mounted="true"] .page-reveal[data-mounted="false"],
+  [data-mounted="true"] .stagger-list > [data-mounted="false"],
+  [data-mounted="true"]
+    .table-reveal
+    [data-slot="table-row"][data-mounted="false"],
+  [data-mounted="true"] .page-reveal[data-mounted="true"],
+  [data-mounted="true"] .stagger-list > [data-mounted="true"],
+  [data-mounted="true"]
+    .table-reveal
+    [data-slot="table-row"][data-mounted="true"] {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,0 +1,28 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Phoenix REST API: backend serves routes at root, /api prefix is stripped
+	handle_path /api/* {
+		reverse_proxy backend:4000
+	}
+
+	# Phoenix websocket endpoint
+	handle /socket/* {
+		reverse_proxy backend:4000
+	}
+
+	# Health check
+	handle /health {
+		reverse_proxy backend:4000
+	}
+
+	# Payment dapp (Next.js basePath is /pay)
+	handle /pay /pay/* {
+		reverse_proxy pay:3000
+	}
+
+	# Admin dashboard
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../../WebstormProjects/dashboard"
+		},
+		{
+			"path": "../../../WebstormProjects/pay"
+		}
+	],
+	"settings": {}
+}

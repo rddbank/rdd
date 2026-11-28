@@ -1,0 +1,43 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+
+# elixir / phoenix
+_build/
+deps/
+cover/
+doc/
+/tmp/
+*.ez
+erl_crash.dump
+
+# env files
+.env
+.env.*
+!.env.example
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+.elixir_ls/
+
+# docker
+*.tar
+
+# javascript / next.js
+coverage/
+.vite/
+*.tsbuildinfo
+next-env.d.ts
+*.local
+*.log
+.vercel/
+.turbo/
