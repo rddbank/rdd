@@ -1,14 +1,14 @@
 # pay-platform
 
-Red Diamond Pay monorepo: admin dashboard and backend.
+Red Diamond Pay monorepo: payment backend, admin dashboard and payer-facing pay app.
 
 ## Structure
 
 ```
 apps/
+  backend/    # Elixir/Phoenix API + PostgreSQL (payments, wallets, ton_proof auth)
   web/        # Next.js 16 admin dashboard (React 19, Tailwind v4, shadcn/ui)
-  pay/        # Next.js 14 payment dapp (Telegram Mini App, TON)
-  backend/    # Elixir/Phoenix API (Pay backend)
+  pay/        # Vite + React 19 payment dapp (Telegram Mini App, TON)
 ```
 
 ## Quick start
@@ -27,11 +27,54 @@ npm run backend:dev     # Phoenix server :4000
 
 npm run lint         # biome check (apps/web)
 npm run build        # production dashboard build
+
+# Backend tests (requires a test database, see apps/backend/README.md)
+cd apps/backend && mix test
 ```
 
 Working in `apps/backend` is a regular Mix project: `cd apps/backend && mix phx.server`.
 
+## Environment
+
+See `.env.example` (Docker/production) and `apps/backend/.env.example` (local
+backend). Security-relevant variables:
+
+- `TON_PROOF_ENABLED` — wallet signature verification. **Must stay `true` in
+  production**; the backend refuses to boot with `false` there.
+- `TON_PROOF_DOMAIN` — expected ton_proof domain; defaults to the host of
+  `DOMAIN`. Also editable at runtime in the admin dashboard
+  (Settings → Platform), together with `DOMAIN`-derived links and `PAY_URL`.
+- `PAY_URL` — payer-facing pay app origin (defaults to `<DOMAIN>/pay`).
+- `CORS_ORIGINS` — comma-separated allowed origins for credentialed CORS;
+  empty reflects the request `Origin` (session cookie is `SameSite=Lax`).
+- `SESSION_COOKIE_SAMESITE` — `Lax` (default) or `None` for cross-site
+  dashboard/API deployments (requires HTTPS).
+
 ## Production (Docker Compose)
+
+### One-command install (macOS / Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/<org>/<repo>/main/install.sh -o install.sh
+sh install.sh
+```
+
+The script installs Docker if missing, clones the repo to `~/pay-platform`,
+generates `.env` (secrets are created automatically; you will be asked for
+`DOMAIN` and `TON_API_KEY`), and runs `docker compose up -d --build`.
+
+Non-interactive overrides:
+
+```bash
+DOMAIN=pay.example.com TON_API_KEY=... REPO_URL=https://github.com/<org>/<repo>.git \
+  INSTALL_DIR=/opt/pay-platform sh install.sh
+```
+
+Requirements: ports 80/443 open and DNS for `DOMAIN` pointing at the machine —
+Caddy obtains a TLS certificate automatically. On Linux the script uses sudo
+when needed; afterwards `sudo usermod -aG docker $USER` avoids sudo for compose.
+
+### Manual
 
 The whole app + PostgreSQL is started from the repository root:
 
@@ -54,3 +97,7 @@ Manual dump: `docker compose exec postgres-backup /backup.sh` or `docker compose
 - `apps/web/AGENTS.md` — dashboard rules and conventions
 - `apps/web/DESIGN.md` — design system (source of truth for UI)
 - `apps/backend/README.md` — backend
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).

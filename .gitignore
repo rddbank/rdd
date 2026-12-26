@@ -32,6 +32,21 @@ npm-debug.log*
 # docker
 *.tar
 
+# AI tooling
+.aoci/
+.devin/
+.claude/
+.cursor/
+.agents/
+.continue/
+.codeium/
+.windsurf/
+.copilot/
+aoci.txt
+aoci.code.txt
+aoci.meta.txt
+AGENTS.md
+
 # javascript / next.js
 coverage/
 .vite/

@@ -1,6 +1,14 @@
 {$DOMAIN} {
 	encode zstd gzip
 
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
 	# Phoenix REST API: backend serves routes at root, /api prefix is stripped
 	handle_path /api/* {
 		reverse_proxy backend:4000

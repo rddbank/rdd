@@ -84,3 +84,6 @@ jobs:
 
       - name: Run migrations
         run: mix ecto.migrate --quiet
+
+      - name: Run tests
+        run: mix test

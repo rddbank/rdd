@@ -12,6 +12,7 @@ x-backend-env: &backend-env
   TON_NETWORK: ${TON_NETWORK:-mainnet}
   TON_PROOF_ENABLED: ${TON_PROOF_ENABLED:-true}
   TON_PROOF_DOMAIN: ${TON_PROOF_DOMAIN:-${DOMAIN}}
+  ADMIN_WALLETS: ${ADMIN_WALLETS:-}
 
 services:
   postgres:
