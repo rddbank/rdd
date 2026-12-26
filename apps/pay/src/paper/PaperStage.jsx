@@ -8,7 +8,8 @@ import DeferredTuner from "./DeferredTuner.jsx";
 import SupportModal from "./SupportModal.jsx";
 import { useTransaction } from "./transaction.js";
 import { createT, SKIP_TO_CONTENT, detectLang } from "./strings.js";
-import { usePaperConfig } from "./config.js";
+import { usePaperConfig, API_BASE } from "./config.js";
+import { fetchUsdRates } from "../lib/rates.js";
 import { useAnimation } from "../lib/animationStore.js";
 
 // Standalone Paper draft stage — deliberately outside the site shell:
@@ -26,7 +27,56 @@ export default function PaperStage() {
 	const animation = useAnimation();
 	const transaction = useTransaction(config?.orderId ?? "", config?.tx);
 	const [supportOpen, setSupportOpen] = useState(false);
+	const [currencyBusy, setCurrencyBusy] = useState(false);
 	const stageRef = useRef(null);
+
+	// Payer picked another currency: the backend creates a fresh pending
+	// transaction denominated in it and we reload the page on the new id —
+	// amount, decimals, mint and the countdown all come from the new tx.
+	const selectCurrency = async (option) => {
+		if (currencyBusy || !config?.tx?.id || !option?.symbol) return;
+		if (option.symbol === config.currency) return;
+		setCurrencyBusy(true);
+		try {
+			const symbols = (config.paymentOptions || []).map((o) => o.symbol);
+			const rates = await fetchUsdRates([...symbols, config.currency]);
+			const res = await fetch(
+				`${API_BASE}/api/transaction/${encodeURIComponent(config.tx.id)}/select`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						currency: option.symbol,
+						key: option.key,
+						network_id: option.network_id,
+						rates,
+					}),
+				},
+			);
+			const data = await res.json().catch(() => null);
+			const newId = data?.tx?.id;
+			if (res.ok && newId && newId !== config.tx.id) {
+				// Keep display-only params (merchant, helpUrl, …) but drop the
+				// payment-defining ones — the new tx supplies them, and stale
+				// overrides (currency, mint, decimals) would corrupt the page.
+				const PAYMENT_PARAMS = [
+					"network", "address", "amount", "exactAmount", "currency",
+					"mint", "token", "decimals", "comment", "memo", "orderId",
+					"evmChainId", "evmRpc", "bitcoinNetwork", "solanaRpc", "rpcUrl",
+				];
+				const params = new URLSearchParams(window.location.search);
+				for (const key of PAYMENT_PARAMS) params.delete(key);
+				params.set("id", newId);
+				params.set("lang", lang);
+				window.location.href = `${import.meta.env.BASE_URL}?${params.toString()}`;
+				return;
+			}
+		} catch {
+			// Stay on the current currency when the switch fails.
+		} finally {
+			setCurrencyBusy(false);
+		}
+	};
 
 	// A wide screen never scrolls: when the blocks ask for more room than
 	// the window has, the page shrinks to fit instead of growing a
@@ -100,6 +150,8 @@ export default function PaperStage() {
 					onEmailFocusChange={setEmailFocused}
 					copyButtonRef={copyAnchorRef}
 					config={config}
+					onSelectCurrency={selectCurrency}
+					currencyBusy={currencyBusy}
 				/>
 				<div className="sticky bottom-0 z-50 mt-auto shrink-0 order-2 [padding-bottom:env(safe-area-inset-bottom)] [&>div]:w-full min-[1024px]:static min-[1024px]:mt-0 min-[1024px]:pb-0">
 					<PaymentTimerBlock

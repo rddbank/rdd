@@ -10,9 +10,16 @@
 // Decimal string ("0.57475") → integer units at `decimals` places.
 // Throws when the fraction needs more precision than the token has.
 export function decimalToUnits(value, decimals) {
-	const [intPart, fracPart = ""] = String(value ?? "0").split(".");
+	let [intPart, fracPart = ""] = String(value ?? "0").split(".");
 	if (fracPart.length > decimals) {
-		throw new Error("payment amount has more decimals than the token");
+		// Backend amounts arrive with up to 18 fractional digits (Postgres
+		// numeric); precision beyond the token's decimals is fine only when
+		// it is all trailing zeros.
+		const excess = fracPart.slice(decimals);
+		if (!/^0+$/.test(excess)) {
+			throw new Error("payment amount has more decimals than the token");
+		}
+		fracPart = fracPart.slice(0, decimals);
 	}
 	const scale = 10n ** BigInt(decimals);
 	const frac = fracPart.padEnd(decimals, "0");
@@ -29,6 +36,21 @@ export function paymentAmountNano(config) {
 
 export function paymentMemo(config) {
 	return config?.comment || config?.orderId || "";
+}
+
+// Swap-router mode: the backend lists a `swap` object in the transaction
+// info when the project routes payments through a router contract
+// (PayRouter/RouteSwap on TON). Its presence switches the pay press from
+// a plain transfer to the contract call; without it the page sends
+// directly to the fixed `address`.
+export function swapConfig(config) {
+	const swap = config?.swap;
+	if (!swap || typeof swap !== "object" || !swap.address) return null;
+	if (swap.type && swap.type !== "ton_route_swap") return null;
+	if (isSolanaNetwork(config) || isEthereumNetwork(config) || isBitcoinNetwork(config)) {
+		return null;
+	}
+	return swap;
 }
 
 // The payment link names the network: "TON" (default), anything Solana

@@ -54,7 +54,7 @@ const NUMERIC_FIELDS = new Set(["decimals", "timerSeconds", "confirmMs", "evmCha
 
 // Same-origin /api works in production (Caddy strips the prefix); local
 // dev points VITE_API_URL at the Phoenix server, e.g. http://localhost:4000.
-const API_BASE = String(import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+export const API_BASE = String(import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 function urlParam(name) {
 	try {
@@ -72,18 +72,21 @@ async function fetchTransactionConfig(id) {
 		const res = await fetch(`${API_BASE}/api/transaction/${encodeURIComponent(id)}/info`, {
 			cache: "no-store",
 		});
-		if (!res.ok) return { tx: null, fields: {} };
+		if (!res.ok) return { tx: null, fields: {}, options: [] };
 		const data = await res.json();
 		const tx = data?.status === "ok" ? data.tx : null;
-		if (!tx) return { tx: null, fields: {} };
+		if (!tx) return { tx: null, fields: {}, options: [] };
 		const fields = {};
 		const amount = tx.amount != null ? String(tx.amount) : null;
+		const decimals = tx.decimals != null ? Number(tx.decimals) : null;
 		if (amount) {
-			fields.amount = amount;
+			fields.amount = trimAmount(amount, decimals);
+			// exactAmount keeps full precision — decimalToUnits validates it
+			// against the token decimals when the payment is built.
 			fields.exactAmount = amount;
 		}
 		if (tx.currency_symbol) fields.currency = tx.currency_symbol;
-		if (tx.decimals != null) fields.decimals = Number(tx.decimals);
+		if (decimals != null) fields.decimals = decimals;
 		if (tx.contract_address) fields.mint = tx.contract_address;
 		if (tx.wallet_address) fields.address = tx.wallet_address;
 		if (tx.network) fields.network = tx.network;
@@ -96,10 +99,27 @@ async function fetchTransactionConfig(id) {
 			const ms = Date.parse(tx.expiration_time) - Date.now();
 			if (ms > 0) fields.timerSeconds = Math.floor(ms / 1000);
 		}
-		return { tx, fields };
+		// Selectable payment currencies for the pay-page switch; the
+		// backend already filtered them to the tx network and to what
+		// the payer app can build a transfer for.
+		const options = Array.isArray(data?.options) ? data.options : [];
+		// Swap-router parameters: when present the pay press calls the
+		// router contract instead of sending to the wallet address.
+		if (data?.swap) fields.swap = data.swap;
+		return { tx, fields, options };
 	} catch {
-		return { tx: null, fields: {} };
+		return { tx: null, fields: {}, options: [] };
 	}
+}
+
+// Postgres numerics arrive padded ("0.500000000000000000"); the headline
+// figure shows the trimmed value while exactAmount keeps the raw string.
+function trimAmount(amount, decimals) {
+	if (decimals == null) return amount;
+	const [intPart, fracPart = ""] = String(amount).split(".");
+	if (!fracPart) return amount;
+	const trimmed = fracPart.slice(0, decimals).replace(/0+$/, "");
+	return trimmed ? `${intPart}.${trimmed}` : intPart;
 }
 
 function urlOverrides() {
@@ -111,6 +131,16 @@ function urlOverrides() {
 			if (raw === null || raw === "") continue;
 			const target = key === "token" ? "mint" : key === "memo" ? "comment" : key;
 			overrides[target] = NUMERIC_FIELDS.has(target) ? Number(raw) : raw;
+		}
+		// ?swap=<json> injects router-contract params for testing without
+		// a backend that serves them yet.
+		const swapRaw = params.get("swap");
+		if (swapRaw) {
+			try {
+				overrides.swap = JSON.parse(swapRaw);
+			} catch {
+				// Malformed JSON — the swap params simply don't apply.
+			}
 		}
 	} catch {
 		// No window (SSR-ish) — params simply don't apply.
@@ -133,9 +163,9 @@ export async function loadPaperConfig() {
 	// ?id=<tx_id> pulls the payment itself from the backend; explicit URL
 	// params still win over both the JSON and the transaction.
 	const txId = urlParam("id");
-	const { tx, fields: txFields } = txId
+	const { tx, fields: txFields, options } = txId
 		? await fetchTransactionConfig(txId)
-		: { tx: null, fields: {} };
+		: { tx: null, fields: {}, options: [] };
 	cached = {
 		...DEFAULTS,
 		...json,
@@ -147,6 +177,7 @@ export async function loadPaperConfig() {
 		},
 		...urlOverrides(),
 		tx,
+		paymentOptions: options,
 	};
 	// ?merchant=Plain%20Name arrives as a bare string — normalize it back
 	// into the { name } shape the UI expects.

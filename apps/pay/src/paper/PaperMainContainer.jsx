@@ -5,13 +5,24 @@
  *
  * Buttons/inputs are shadcn, icons are lucide; paint follows Paper 1:1.
  */
-import { QrCode, SquareArrowOutUpRight } from "lucide-react";
+import { ChevronDown, QrCode, SquareArrowOutUpRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/button.jsx";
 import { Input } from "../components/ui/input.jsx";
 import PaperCopyButton from "./PaperCopyButton.jsx";
+import PaperCurrencySheet from "./PaperCurrencySheet.jsx";
 import PaperQrView from "./PaperQrView.jsx";
 import { copyText, shareQrFile, shareText } from "../lib/clipboard.js";
+
+// Long amounts (many integer digits or full-precision fractions) shrink
+// the 40px headline instead of overflowing the 480px column.
+function headlineSize(value) {
+	const len = String(value ?? "").length;
+	if (len <= 9) return "text-[40px]";
+	if (len <= 13) return "text-[32px]";
+	if (len <= 18) return "text-[26px]";
+	return "text-[20px]";
+}
 
 function emailStatus(email) {
 	const value = email.trim();
@@ -39,9 +50,10 @@ function NoteText({ text, values }) {
 	});
 }
 
-export default function PaperMainContainer({ t = (k) => k, onEmailFocusChange = () => {}, copyButtonRef = null, config = null }) {
+export default function PaperMainContainer({ t = (k) => k, onEmailFocusChange = () => {}, copyButtonRef = null, config = null, onSelectCurrency = null, currencyBusy = false }) {
 	const [email, setEmail] = useState("");
 	const [showQr, setShowQr] = useState(false);
+	const [currencyOpen, setCurrencyOpen] = useState(false);
 	const emailRef = useRef(null);
 	const qrViewRef = useRef(null);
 	// Keyboard-close detection: baseline is the tallest viewport seen.
@@ -52,6 +64,13 @@ export default function PaperMainContainer({ t = (k) => k, onEmailFocusChange = 
 	const lastWinW = useRef(typeof window !== "undefined" ? window.innerWidth : 0);
 	const KB_THRESHOLD = 120;
 	const status = emailStatus(email);
+	// The backend lists every currency the payer may switch to; with a
+	// single option the currency stays plain text.
+	const currencyOptions = Array.isArray(config?.paymentOptions)
+		? config.paymentOptions
+		: [];
+	const canSwitchCurrency = currencyOptions.length > 1 && !!onSelectCurrency;
+	const amountSize = headlineSize(config?.amount);
 
 	// When the QR view opens, bring the QR itself to the viewport center.
 	useEffect(() => {
@@ -230,12 +249,25 @@ export default function PaperMainContainer({ t = (k) => k, onEmailFocusChange = 
                 <path transform="matrix(1 0 0 1 4.67 5.271)" d="M8.000 0.000C8.000 0.000 1.550 0.000 1.550 0.000C0.364 0.000 -0.387 1.279 0.209 2.313C0.209 2.313 4.190 9.213 4.190 9.213C4.450 9.663 5.101 9.663 5.360 9.213C5.360 9.213 9.342 2.313 9.342 2.313C9.937 1.281 9.186 0.000 8.001 0.000C8.001 0.000 8.000 0.000 8.000 0.000ZM4.187 7.144C4.187 7.144 3.320 5.466 3.320 5.466C3.320 5.466 1.228 1.725 1.228 1.725C1.090 1.485 1.260 1.179 1.549 1.179C1.549 1.179 4.186 1.179 4.186 1.179C4.186 1.179 4.186 7.145 4.186 7.145C4.186 7.145 4.187 7.144 4.187 7.144ZM8.321 1.724C8.321 1.724 6.230 5.467 6.230 5.467C6.230 5.467 5.363 7.144 5.363 7.144C5.363 7.144 5.363 1.178 5.363 1.178C5.363 1.178 7.999 1.178 7.999 1.178C8.288 1.178 8.459 1.485 8.321 1.724Z" fillRule="nonzero" fill="#FFFFFF" />
               </svg>
             </div>
-            <div className="text-[40px] leading-[100%] tracking-[-0.02em] w-max font-['Onest',system-ui,sans-serif] font-medium text-white">
+            <div className={`${amountSize} leading-[100%] tracking-[-0.02em] w-max font-['Onest',system-ui,sans-serif] font-medium text-white`}>
               {config.amount}
             </div>
-            <div className="text-[40px] leading-[100%] tracking-[-0.02em] w-max font-['Onest',system-ui,sans-serif] font-medium text-[#FFFFFF80]">
-              {config.currency}
-            </div>
+            {canSwitchCurrency ? (
+              <button
+                type="button"
+                onClick={() => setCurrencyOpen(true)}
+                disabled={currencyBusy}
+                aria-label={t("currencyTitle")}
+                className={`${amountSize} leading-[100%] tracking-[-0.02em] w-max font-['Onest',system-ui,sans-serif] font-medium text-[#FFFFFF80] cursor-pointer paper-press flex items-center gap-1.5 bg-transparent border-0 p-0 disabled:opacity-50`}
+              >
+                {config.currency}
+                <ChevronDown size={24} color="#FFFFFF80" strokeWidth={2} aria-hidden="true" />
+              </button>
+            ) : (
+              <div className={`${amountSize} leading-[100%] tracking-[-0.02em] w-max font-['Onest',system-ui,sans-serif] font-medium text-[#FFFFFF80]`}>
+                {config.currency}
+              </div>
+            )}
           </div>
         </div>
         <div className="min-w-0 text-center tracking-[-0.01em] whitespace-pre-wrap self-stretch font-['Onest',system-ui,sans-serif] font-medium flex justify-center flex-wrap text-[#FFFFFF80] text-sm/5">
@@ -356,6 +388,21 @@ export default function PaperMainContainer({ t = (k) => k, onEmailFocusChange = 
           </div>
         </div>
       </div>
+      {canSwitchCurrency ? (
+        <PaperCurrencySheet
+          t={t}
+          open={currencyOpen}
+          onClose={() => setCurrencyOpen(false)}
+          options={currencyOptions}
+          value={config.currency}
+          amount={config.exactAmount ?? config.amount}
+          busy={currencyBusy}
+          onSelect={(option) => {
+            setCurrencyOpen(false);
+            onSelectCurrency(option);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
