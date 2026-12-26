@@ -1138,7 +1138,7 @@ export function TransactionsTable({
     if (!id) return "";
 
     const base = (
-      process.env.NEXT_PUBLIC_PAY_URL || "https://my.rddbank.com/pay"
+      process.env.NEXT_PUBLIC_PAY_URL || `${window.location.origin}/pay`
     ).replace(/\/$/, "");
     return `${base}/?id=${encodeURIComponent(id)}`;
   }, []);

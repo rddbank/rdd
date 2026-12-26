@@ -1,15 +1,15 @@
 // Mock API.
 //
 // Enabled automatically in development unless NEXT_PUBLIC_USE_MOCKS=0.
-// Can be forced on in production with NEXT_PUBLIC_USE_MOCKS=1 (mock production).
+// Never enabled in production builds: mock mode bypasses real auth and
+// business logic, so it is gated to NODE_ENV=development only.
 // The selector (`npm run dev`) sets the flag explicitly:
 //   1/2 -> NEXT_PUBLIC_USE_MOCKS=0 (real backend)
 //   3   -> NEXT_PUBLIC_USE_MOCKS=1 (in-memory demo data)
 
 export const MOCKS_ENABLED =
-  process.env.NEXT_PUBLIC_USE_MOCKS === "1" ||
-  (process.env.NODE_ENV === "development" &&
-    process.env.NEXT_PUBLIC_USE_MOCKS !== "0");
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_USE_MOCKS !== "0";
 
 // Fake merchant wallet used when no TonConnect wallet is connected.
 export const MOCK_WALLET = "UQDmXv3Fq9Kp2Lr8Ts5Wn7Yz4Bc6Hj1Ga0Me2Rt8Ui3Op4As";

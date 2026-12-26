@@ -10,21 +10,25 @@ export const ru = {
     fundraising: "Сборы",
     donations: "Пожертвования",
     widgets: "Виджеты",
+    routing: "Роутинг",
     theme: "Тема",
     light: "Светлая",
     dark: "Тёмная",
     system: "Системная",
     wallet: "Кошелёк",
+    wallets: "Кошельки",
     notConnected: "Не подключён",
     logout: "Выйти",
     language: "Язык",
     settings: "Настройки",
     admin: "Админ",
+    testnet: "Тестнет",
   },
 
   common: {
     copied: "Скопировано",
     copyFailed: "Не удалось скопировать",
+    back: "Назад",
   },
 
   settings: {
@@ -36,6 +40,70 @@ export const ru = {
     languageHint: "Язык интерфейса",
     theme: "Тема",
     themeHint: "Выберите, как выглядит панель управления.",
+  },
+
+  // Routing page
+  routing: {
+    description:
+      "Выберите, какие валюты принимает проект и в какой валюте он получает выплаты.",
+    swaps: "Свапы",
+    swapsHint:
+      "Выберите сеть и отключите свап-площадки (Uniswap и другие DEX), которые не должны использоваться в ней.",
+    swapsNone: "Для этой сети свап-площадки неизвестны.",
+    payoutCurrencies: "Валюты выплаты",
+    payoutHint:
+      "Валюты и сети, в которых проект может получать средства. Не более 5.",
+    acceptedCurrencies: "Принимаемые валюты",
+    acceptedHint:
+      "Валюты и сети, в которых плательщики могут отправлять платежи.",
+    selectPayout: "Выберите валюту выплаты",
+    payoutWallet: "Кошелёк для вывода",
+    payoutWalletHint:
+      "Для каждой валюты выплаты можно указать свой кошелёк. Выберите сохранённый кошелёк или кошелёк проекта.",
+    selectWallet: "Выберите кошелёк",
+    save: "Сохранить",
+    saved: "Сохранено",
+    reset: "Сбросить",
+    selectProject: "Выберите проект, чтобы настроить его роутинг.",
+    noProjects: "Проектов пока нет.",
+    simTitle: "Симуляция транзакции",
+    simHint:
+      "Оценка комиссий и итоговой выплаты по маршруту. Курсы ориентировочные.",
+    simAmount: "Сумма",
+    simSource: "Оплачено в",
+    simPayout: "Выплата в",
+    simCommission: "Комиссия за хоп, %",
+    simVia: "Промежуточные валюты",
+    simViaHint:
+      "Необязательно. Каждая промежуточная валюта добавляет обмен в маршрут.",
+    simViaPick: "Выберите валюту",
+    simAddHop: "Добавить хоп",
+    simRemoveHop: "Убрать хоп",
+    simHop: "Хоп",
+    simRoute: "Маршрут",
+    simRate: "Курс",
+    simCommissionCol: "Комиссия",
+    simReceived: "Получено",
+    simTotal: "Общая комиссия",
+    simNoRate: "Курс обмена недоступен для одной из валют.",
+    simAmountHint: "Введите сумму, чтобы просимулировать маршрут.",
+    simRouteHint:
+      "Выберите принимаемую и выплатную валюты, чтобы построить маршрут.",
+    treeTitle: "Пути свапов",
+    treeHint:
+      "Все маршруты от принимаемой валюты к выплатной — кликните по валюте, чтобы увидеть её пути. Подсвеченный путь используется в симуляции; приглушённые пути отключены.",
+    treeDirect: "напрямую",
+    treeUsed: "используется",
+    treeDisabled: "отключён",
+    treePan: "Перетаскивайте для панорамы · прокрутка — масштаб",
+    treeDex: "DEX",
+    treeRouter: "роутер",
+    treeCross: "кросс-чейн",
+    venueParamsTitle: "Параметры протоколов",
+    venueParamsHint: "Комиссия и TVL для каждого свап-протокола",
+    venueFee: "Комиссия, %",
+    venueTvl: "TVL, $",
+    venueCross: "Кросс-чейн",
   },
 
   // Footer
@@ -53,9 +121,13 @@ export const ru = {
   // Auth page
   auth: {
     title: "Red Diamond Pay",
-    subtitle: "Подключите ваш TON кошелек для доступа к панели управления",
+    subtitle: "Подключите ваш кошелёк для доступа к панели управления",
     connectButton: "Подключить TON кошелек",
     connecting: "Подключение...",
+    or: "или",
+    manualHint: "Или укажите адрес кошелька в любой поддерживаемой сети.",
+    addressPlaceholder: "Адрес кошелька",
+    manualButton: "Подключить кошелёк",
     terms:
       'Подключаясь, вы соглашаетесь с нашими <a href="/terms-of-use.txt" target="_blank" rel="noopener noreferrer">Условиями использования</a> и <a href="/privacy-policy.txt" target="_blank" rel="noopener noreferrer">Политикой конфиденциальности</a>',
   },
@@ -70,6 +142,8 @@ export const ru = {
     fundraising: "Сборы",
     donations: "Пожертвования",
     widgets: "Виджеты",
+    routing: "Роутинг",
+    wallets: "Кошельки",
     admin: "Администрирование",
   },
 
@@ -100,6 +174,9 @@ export const ru = {
     refresh: "Обновить статус",
     copy: "Копировать",
     copyLink: "Копировать ссылку",
+    path: "Путь транзакции",
+    step: "Этап",
+    rate: "Курс",
     created: "Транзакция создана",
     link: "Ссылка",
     all: "Все",
@@ -164,6 +241,22 @@ export const ru = {
     viewSquare: "Квадратные карточки",
   },
 
+  // Wallets page
+  wallets: {
+    add: "Добавить кошелёк",
+    addTitle: "Добавить кошелёк",
+    network: "Сеть",
+    address: "Адрес кошелька",
+    addressPlaceholder: "Адрес кошелька для выбранной сети",
+    creating: "Добавление...",
+    create: "Добавить кошелёк",
+    invalidAddress: "Введите корректный адрес кошелька для выбранной сети",
+    empty: "Кошельков пока нет",
+    noResults: "Подходящих кошельков нет",
+    emptyHint:
+      "Сохранённые кошельки можно выбрать как адрес назначения при создании платежа.",
+  },
+
   // Statistic page
   statistic: {
     countOfTransactions: "Количество транзакций",
@@ -226,6 +319,9 @@ export const ru = {
     selectLanguage: "Выберите язык",
     amount: "Сумма",
     amountPlaceholder: "0.1",
+    savedWallet: "Сохранённый кошелёк",
+    selectWallet: "Выберите кошелёк",
+    customWallet: "Свой адрес",
     destinationWallet: "Адрес кошелька назначения",
     destinationWalletPlaceholder: "0Q...",
     advancedSettings: "Расширенные настройки",
@@ -291,6 +387,58 @@ export const ru = {
       save: "Сохранить и переподключить",
       saving: "Переподключение…",
       restartHint: "Соединение с БД перезапускается при сохранении.",
+    },
+    platform: {
+      title: "Платформа",
+      description:
+        "Публичный домен сайта, URL платёжного приложения и домен TON proof — используются в платёжных ссылках, виджетах и входе через кошелёк.",
+      domainUrl: "Домен сайта (URL)",
+      domainUrlHint:
+        "Базовый URL дашборда/API, например https://pay.example.com",
+      payUrl: "URL платёжного приложения",
+      payUrlHint:
+        "Необязательный override для checkout, например https://pay.example.com/pay",
+      tonProofDomain: "Домен TON proof",
+      tonProofDomainHint:
+        "Домен из tonconnect-манифеста; должен совпадать с origin платёжного приложения.",
+      source: {
+        default: "Конфигурация по умолчанию",
+        override: "Сохранённые настройки",
+      },
+      saved: "Настройки платформы сохранены",
+      save: "Сохранить",
+      saving: "Сохранение…",
+    },
+    apiKeys: {
+      title: "API-ключи",
+      description:
+        "Ключи для серверного доступа к API. Секрет показывается один раз при создании.",
+      add: "Создать ключ",
+      addTitle: "Создать API-ключ",
+      addHint: "Права можно настроить после создания.",
+      name: "Имя",
+      namePlaceholder: "Production backend",
+      key: "Ключ",
+      permissions: "Права",
+      permissionsCount: "прав",
+      status: "Статус",
+      active: "Активен",
+      inactive: "Неактивен",
+      createdAt: "Создан",
+      empty: "API-ключей пока нет",
+      edit: "Изменить ключ",
+      editTitle: "Редактировать API-ключ",
+      created: "API-ключ создан",
+      saved: "API-ключ обновлён",
+      deleted: "API-ключ удалён",
+      delete: "Удалить",
+      deleteTitle: "Удалить API-ключ?",
+      deleteHint: "Ключ перестанет работать немедленно:",
+      secretTitle: "Скопируйте API-ключ",
+      secretHint:
+        "Сохраните его в надёжном месте — он больше не будет показан.",
+      copyKey: "Скопировать ключ",
+      done: "Готово",
     },
     users: {
       title: "Пользователи",

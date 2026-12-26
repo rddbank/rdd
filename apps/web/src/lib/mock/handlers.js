@@ -1,3 +1,4 @@
+import { validateWalletAddress } from "../wallet-address";
 import { MOCK_WALLET } from "./config";
 import { db, networkName } from "./data";
 
@@ -158,6 +159,64 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
   // Health
   if (path === "/api/health" && verb === "GET") {
     return ok({ status: "ok", mode: "mock" });
+  }
+
+  // Wallets
+  if (path === "/api/wallets") {
+    if (verb === "GET") {
+      return ok({ status: "ok", wallets: db.wallets });
+    }
+
+    if (verb === "POST") {
+      const address = String(payload.address ?? "").trim();
+
+      if (!address) {
+        return badRequest("address is required");
+      }
+
+      const networkId = payload.network_id ? Number(payload.network_id) : null;
+      const network = db.networks.find((n) => n.id === networkId);
+
+      if (networkId && !network) {
+        return {
+          status: 404,
+          body: { status: "error", error: "network_not_found" },
+        };
+      }
+
+      if (
+        network &&
+        !validateWalletAddress(address, network.name, {
+          testnet: network.testnet,
+        }).ok
+      ) {
+        return {
+          status: 422,
+          body: {
+            status: "error",
+            error: "validation_error",
+            errors: {
+              address: ["Invalid wallet address for the selected network"],
+            },
+          },
+        };
+      }
+
+      const existing = db.wallets.find((wallet) => wallet.address === address);
+      if (existing) {
+        return ok({ status: "ok", wallet: existing });
+      }
+
+      const wallet = {
+        id: nextNumericId(db.wallets),
+        address,
+        network_id: Number.isFinite(networkId) ? networkId : null,
+        network_name: db.networks.find((n) => n.id === networkId)?.name ?? null,
+      };
+      db.wallets.push(wallet);
+
+      return created({ status: "ok", wallet });
+    }
   }
 
   // Networks
@@ -435,6 +494,121 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
     if (verb === "DELETE") {
       db.services = db.services.filter((entry) => entry !== service);
       return ok({ status: "ok" });
+    }
+  }
+
+  // Widgets (admin CRUD mirrors the Phoenix WidgetsController shape)
+  const widgetMatch = path.match(/^\/api\/admin\/widgets(?:\/([^/]+))?$/);
+  if (widgetMatch) {
+    const serializeWidget = (widget) => {
+      const project = db.projects.find((p) => p.id === widget.project_id);
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "";
+      return {
+        ...widget,
+        project_name: project?.project_name ?? null,
+        project_wallet_address: project?.wallet_address ?? null,
+        project_currency_symbol: project?.currency_symbol ?? null,
+        payment_url: `${origin}/api/widgets?widget=${widget.widget_uid}`,
+      };
+    };
+
+    const widgetByUid = (uid) =>
+      db.widgets.find((widget) => widget.widget_uid === uid);
+
+    if (!widgetMatch[1] && verb === "GET") {
+      const projectId = searchParams.get("project_id");
+      // wallet_address is ignored: mock projects all belong to MOCK_WALLET
+      // while the dev wallet may differ, and the project list itself is
+      // already wallet-scoped upstream.
+      const widgets = db.widgets.filter((widget) => {
+        if (projectId && String(widget.project_id) !== projectId) return false;
+        return true;
+      });
+      return ok({
+        status: "ok",
+        widgets: widgets
+          .slice()
+          .sort((a, b) =>
+            String(b.created_at).localeCompare(String(a.created_at)),
+          )
+          .map(serializeWidget),
+      });
+    }
+
+    if (!widgetMatch[1] && verb === "POST") {
+      const project = db.projects.find(
+        (p) => p.id === Number(payload.project_id),
+      );
+      if (!project) return notFound("project_not_found");
+
+      if (
+        payload.type === "subscription" &&
+        (payload.amount == null ||
+          payload.amount === "" ||
+          !payload.billing_period)
+      ) {
+        return badRequest("validation_error");
+      }
+
+      const now = new Date().toISOString();
+      const widget = {
+        id: nextNumericId(db.widgets),
+        widget_uid: randomId("w_"),
+        project_id: project.id,
+        type: payload.type ?? "payment_link",
+        title: payload.title ?? null,
+        description: payload.description ?? null,
+        amount: payload.amount ?? null,
+        currency_symbol: payload.currency_symbol ?? null,
+        billing_period:
+          payload.type === "subscription"
+            ? (payload.billing_period ?? null)
+            : null,
+        success_url: payload.success_url ?? null,
+        failed_url: payload.failed_url ?? null,
+        callback_url: payload.callback_url ?? null,
+        content_url: payload.content_url ?? null,
+        is_active: payload.is_active !== false,
+        created_at: now,
+        updated_at: now,
+      };
+      db.widgets.unshift(widget);
+      return created({ status: "ok", widget: serializeWidget(widget) });
+    }
+
+    const widget = widgetByUid(widgetMatch[1]);
+    if (!widget) return notFound("widget_not_found");
+
+    if ((verb === "PATCH" || verb === "PUT") && widgetMatch[1]) {
+      const editable = [
+        "type",
+        "title",
+        "description",
+        "amount",
+        "currency_symbol",
+        "billing_period",
+        "success_url",
+        "failed_url",
+        "callback_url",
+        "content_url",
+        "is_active",
+      ];
+      for (const key of editable) {
+        if (payload[key] !== undefined) widget[key] = payload[key];
+      }
+      if (widget.type !== "subscription") widget.billing_period = null;
+      widget.updated_at = new Date().toISOString();
+      return ok({ status: "ok", widget: serializeWidget(widget) });
+    }
+
+    if (verb === "DELETE" && widgetMatch[1]) {
+      db.widgets = db.widgets.filter((entry) => entry !== widget);
+      return ok({
+        status: "ok",
+        message: "widget_deleted",
+        widget_uid: widget.widget_uid,
+      });
     }
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, Copy } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { languages } from "@/src/app/languages";
 import { useTranslations } from "@/src/hooks/useTranslations";
+import { useWallets } from "@/src/hooks/wallets";
 
 export default function TransactionForm({
   open,
@@ -51,6 +53,28 @@ export default function TransactionForm({
   copy,
 }) {
   const { t } = useTranslations();
+  const { wallets, refresh: refreshWallets } = useWallets();
+
+  const [customWallet, setCustomWallet] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      refreshWallets();
+      setCustomWallet(false);
+    }
+  }, [open, refreshWallets]);
+
+  const CUSTOM_WALLET = "__custom";
+  const matchingWallet = wallets.find(
+    (wallet) => wallet.address === walletAddressInput,
+  );
+  const walletSelectValue = matchingWallet
+    ? matchingWallet.address
+    : walletAddressInput
+      ? CUSTOM_WALLET
+      : "";
+  const showCustomInput =
+    customWallet || Boolean(walletAddressInput && !matchingWallet);
 
   return (
     <Form
@@ -90,11 +114,47 @@ export default function TransactionForm({
       </FormField>
 
       <FormField label={t("forms.destinationWallet")}>
-        <Input
-          placeholder={t("forms.destinationWalletPlaceholder")}
-          value={walletAddressInput}
-          onChange={(e) => setWalletAddressInput(e.target.value)}
-        />
+        <Select
+          value={walletSelectValue}
+          onValueChange={(value) => {
+            if (value === CUSTOM_WALLET) {
+              setCustomWallet(true);
+              setWalletAddressInput("");
+            } else {
+              setCustomWallet(false);
+              setWalletAddressInput(value);
+            }
+          }}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder={t("forms.selectWallet")} />
+          </SelectTrigger>
+          <SelectContent>
+            {wallets.map((wallet) => (
+              <SelectItem key={wallet.id} value={wallet.address}>
+                <span className="flex items-center gap-2">
+                  <span className="max-w-56 truncate">{wallet.address}</span>
+                  {wallet.network_name && (
+                    <span className="text-xs text-muted-foreground">
+                      {wallet.network_name}
+                    </span>
+                  )}
+                </span>
+              </SelectItem>
+            ))}
+            <SelectItem value={CUSTOM_WALLET}>
+              {t("forms.customWallet")}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+
+        {showCustomInput && (
+          <Input
+            placeholder={t("forms.destinationWalletPlaceholder")}
+            value={walletAddressInput}
+            onChange={(e) => setWalletAddressInput(e.target.value)}
+          />
+        )}
       </FormField>
 
       <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
@@ -171,7 +231,7 @@ export default function TransactionForm({
                   <a
                     href={createdTx.frontend_link}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="break-all text-sm underline"
                   >
                     {createdTx.frontend_link}

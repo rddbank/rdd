@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
     const data = await res.json();
 
     return NextResponse.json(data, { status: res.status });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to fetch product" },
       { status: 500 },
@@ -33,7 +33,7 @@ export async function PATCH(request, { params }) {
 
     const data = await res.json();
     return NextResponse.json(data, { status: res.status });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to update product" },
       { status: 500 },
@@ -51,7 +51,7 @@ export async function DELETE(request, { params }) {
 
     const data = await res.json();
     return NextResponse.json(data, { status: res.status });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to delete product" },
       { status: 500 },

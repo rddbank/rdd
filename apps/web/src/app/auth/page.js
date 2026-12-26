@@ -7,8 +7,20 @@ import { useEffect, useRef, useState } from "react";
 import { useTonProof } from "@/components/ton-proof-manager";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTranslations } from "@/src/hooks/useTranslations";
-import { getTonProofItem } from "@/src/lib/ton-proof";
+import { getTonProofItem, markWalletAuthed } from "@/src/lib/ton-proof";
+import { validateWalletAddress } from "@/src/lib/wallet-address";
+import { getWalletSetup, markWalletSetup } from "@/src/lib/wallet-setup";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -25,7 +37,43 @@ export default function AuthPage() {
   const verifiedRef = useRef(false);
   const { t } = useTranslations();
 
+  const [networks, setNetworks] = useState([]);
+  const [networkId, setNetworkId] = useState("");
+  const [manualAddress, setManualAddress] = useState("");
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [manualError, setManualError] = useState(null);
+
   const proofItem = getTonProofItem(wallet);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch(`${API}/api/networks`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data.networks) ? data.networks : [];
+        setNetworks(list);
+
+        const setup = getWalletSetup();
+        const preferred = list.find((n) => n.name === "TON") ?? list[0] ?? null;
+        if (setup?.method === "manual") {
+          setManualAddress(setup.address ?? "");
+          setNetworkId(
+            setup.networkId
+              ? String(setup.networkId)
+              : String(preferred?.id ?? ""),
+          );
+        } else {
+          setNetworkId(String(preferred?.id ?? ""));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // A connected wallet with a ton_proof item is verified automatically.
   useEffect(() => {
@@ -36,6 +84,7 @@ export default function AuthPage() {
 
     verifyProof(wallet.account, proofItem)
       .then(() => {
+        markWalletSetup({ method: "ton", address: wallet.account?.address });
         const lastPage = localStorage.getItem("lastPage") || "/";
         router.push(lastPage);
       })
@@ -69,6 +118,66 @@ export default function AuthPage() {
       setPageError(err?.message || "Connection failed");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleManualSubmit = async () => {
+    setManualError(null);
+
+    const trimmed = manualAddress.trim();
+    const network = networks.find((n) => n.id === Number(networkId));
+
+    if (!trimmed) {
+      setManualError(t("errors.walletRequired"));
+      return;
+    }
+
+    if (
+      !validateWalletAddress(trimmed, network?.name, {
+        testnet: network?.testnet,
+      }).ok
+    ) {
+      setManualError(t("wallets.invalidAddress"));
+      return;
+    }
+
+    setManualSubmitting(true);
+    try {
+      const res = await fetch(`${API}/api/wallet-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          address: trimmed,
+          network_id: network?.id ?? null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const firstError = data?.errors
+          ? Object.values(data.errors).flat()[0]
+          : null;
+        const reason = typeof data?.reason === "string" ? data.reason : null;
+        setManualError(
+          firstError || reason || data?.error || `HTTP ${res.status}`,
+        );
+        return;
+      }
+
+      markWalletAuthed(data.address, data.token);
+      markWalletSetup({
+        method: "manual",
+        address: data.address,
+        networkId: network?.id ?? null,
+        networkName: network?.name ?? null,
+      });
+
+      const lastPage = localStorage.getItem("lastPage") || "/";
+      router.push(lastPage);
+    } catch (err) {
+      setManualError(err?.message || "Connection failed");
+    } finally {
+      setManualSubmitting(false);
     }
   };
 
@@ -132,6 +241,66 @@ export default function AuthPage() {
                       </>
                     : t("auth.connectButton")}
                 </Button>}
+
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">
+              {t("auth.or")}
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {t("auth.manualHint")}
+            </p>
+
+            <Select value={networkId} onValueChange={setNetworkId}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={t("forms.selectNetwork")} />
+              </SelectTrigger>
+              <SelectContent>
+                {networks.map((network) => (
+                  <SelectItem key={network.id} value={String(network.id)}>
+                    {network.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Input
+              placeholder={t("auth.addressPlaceholder")}
+              value={manualAddress}
+              onChange={(e) => setManualAddress(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleManualSubmit();
+                }
+              }}
+            />
+
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={handleManualSubmit}
+              disabled={manualSubmitting || !manualAddress.trim()}
+              size="lg"
+            >
+              {manualSubmitting
+                ? <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {t("auth.connecting")}
+                  </>
+                : t("auth.manualButton")}
+            </Button>
+
+            {manualError
+              ? <p className="text-center text-sm text-destructive">
+                  {manualError}
+                </p>
+              : null}
+          </div>
         </div>
 
         <div className="text-center text-xs text-muted-foreground">

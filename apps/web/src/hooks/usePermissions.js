@@ -2,8 +2,10 @@
 
 import { useTonWallet } from "@tonconnect/ui-react";
 import { useCallback, useEffect, useState } from "react";
+import { DEV_WALLET_ADDRESS, DEV_WALLET_ENABLED } from "@/src/lib/dev-wallet";
 import { MOCKS_ENABLED } from "@/src/lib/mock/config";
 import { FULL_MASK, hasPermission } from "@/src/lib/permissions";
+import { getManualWallet } from "@/src/lib/wallet-setup";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -35,7 +37,10 @@ async function fetchPermissions(address) {
 
 export function usePermissions() {
   const wallet = useTonWallet();
-  const address = wallet?.account?.address || null;
+  const address =
+    wallet?.account?.address ||
+    getManualWallet()?.address ||
+    (DEV_WALLET_ENABLED ? DEV_WALLET_ADDRESS : null);
   const [state, setState] = useState(
     cached && cachedAddress === address ? cached : { ...EMPTY },
   );

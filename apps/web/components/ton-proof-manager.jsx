@@ -12,9 +12,8 @@ import {
 import {
   clearWalletAuth,
   fetchTonProofPayload,
-  getAuthedAddress,
+  getAuthSession,
   getTonProofItem,
-  isProofFresh,
   markWalletAuthed,
   verifyTonProof,
 } from "@/src/lib/ton-proof";
@@ -89,19 +88,14 @@ export function TonProofProvider({ children }) {
     [],
   );
 
-  // Keep the local auth marker in sync with the connected wallet: the auth
-  // guard also admits wallets holding a fresh connect-item proof, so the
-  // marker must be set for those too — otherwise API calls go out without
-  // `x-wallet-address` and the backend resolves zero permissions.
+  // Keep the stored session in sync with the connected wallet: a session is
+  // only valid for the wallet whose ton_proof produced it. A different wallet
+  // (or none) drops the session so API calls stop carrying stale credentials.
   useEffect(() => {
     const address = wallet?.account?.address;
     if (!address) return;
 
-    if (isProofFresh(wallet)) {
-      if (getAuthedAddress() !== address) markWalletAuthed(address);
-    } else if (getAuthedAddress() && getAuthedAddress() !== address) {
-      clearWalletAuth();
-    }
+    if (getAuthSession()?.address !== address) clearWalletAuth();
   }, [wallet]);
 
   // While disconnected, keep a fresh backend-issued payload in the connect
@@ -189,12 +183,12 @@ export function TonProofProvider({ children }) {
   );
 
   // Verify the proof against the backend. On success the payload is consumed
-  // (single-use) and the wallet address is marked as authenticated locally.
+  // (single-use) and the returned session token is stored locally.
   const verifyProof = useCallback(
     async (account, item) => {
       const result = await verifyTonProof(account, item);
       markSpent(item?.proof?.payload);
-      markWalletAuthed(account?.address);
+      markWalletAuthed(account?.address, result?.token);
       return result;
     },
     [markSpent],

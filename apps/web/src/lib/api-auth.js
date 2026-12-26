@@ -1,11 +1,13 @@
-import { getAuthedAddress } from "./ton-proof";
+import { getAuthedAddress, getAuthToken } from "./ton-proof";
 
 const INSTALL_FLAG = "__rdAuthHeaderInstalled";
 
-// Injects the `x-wallet-address` header into every request to the app API
-// (same-origin /api/* or the configured backend origin). The backend uses it
-// to resolve the caller's bitmask permissions. Installed once at module
-// evaluation, before page effects fire their first requests.
+// Injects the wallet credentials into every request to the app API
+// (same-origin /api/* or the configured backend origin): the
+// `Authorization: Bearer` session token issued by ton_proof verification,
+// plus the legacy `x-wallet-address` header used when proof verification is
+// disabled. Installed once at module evaluation, before page effects fire
+// their first requests.
 export function installAuthHeader() {
   if (typeof window === "undefined" || window[INSTALL_FLAG]) return;
   window[INSTALL_FLAG] = true;
@@ -43,7 +45,8 @@ export function installAuthHeader() {
     }
 
     const address = getAuthedAddress();
-    if (!address) {
+    const token = getAuthToken();
+    if (!address && !token) {
       return originalFetch(input, init);
     }
 
@@ -51,15 +54,26 @@ export function installAuthHeader() {
       isRequest ? input.headers : init.headers || undefined,
     );
 
-    if (!headers.has("x-wallet-address")) {
+    if (address && !headers.has("x-wallet-address")) {
       headers.set("x-wallet-address", address);
     }
 
-    if (isRequest) {
-      return originalFetch(new Request(input, { headers }), init);
+    if (token && !headers.has("authorization")) {
+      headers.set("authorization", `Bearer ${token}`);
     }
 
-    return originalFetch(input, { ...init, headers });
+    // The wallet session credential is an HttpOnly cookie; include it on
+    // cross-origin API calls (same-origin requests send it anyway).
+    const requestInit = { ...init, headers, credentials: "include" };
+
+    if (isRequest) {
+      return originalFetch(
+        new Request(input, { headers, credentials: "include" }),
+        init,
+      );
+    }
+
+    return originalFetch(input, requestInit);
   };
 }
 

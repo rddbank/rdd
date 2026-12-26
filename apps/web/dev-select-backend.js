@@ -10,7 +10,7 @@ const BACKENDS = {
       BACKEND_URL: "http://localhost:4000",
       NEXT_PUBLIC_WS_URL: "ws://localhost:4000/socket/websocket?vsn=2.0.0",
       NEXT_PUBLIC_API_URL: "http://localhost:4000",
-      NEXT_PUBLIC_PAY_URL: "http://localhost:4000/pay",
+      NEXT_PUBLIC_PAY_URL: "http://localhost:5173/pay",
     },
     mocks: "0",
   },

@@ -29,19 +29,23 @@ import {
   TranslationProvider,
   useTranslations,
 } from "@/src/hooks/useTranslations";
+import { DEV_WALLET_ADDRESS, DEV_WALLET_ENABLED } from "@/src/lib/dev-wallet";
 import { MOCKS_ENABLED } from "@/src/lib/mock/config";
 import { MockProvider } from "@/src/lib/mock/MockProvider";
 import "@/src/lib/api-auth";
-import { getAuthedAddress, isProofFresh } from "@/src/lib/ton-proof";
+import { getAuthSession } from "@/src/lib/ton-proof";
+import { getManualWallet, getWalletSetup } from "@/src/lib/wallet-setup";
 
 const pageTitles = {
   "/": "pages.payments",
   "/balance": "pages.balance",
+  "/wallets": "pages.wallets",
   "/statistic": "pages.statistic",
   "/products": "pages.products",
   "/services": "pages.services",
   "/fundraising": "pages.fundraising",
   "/donations": "pages.donations",
+  "/routing": "pages.routing",
   "/admin": "pages.admin",
 };
 
@@ -52,13 +56,26 @@ function AuthGuard({ children }) {
   // A proof request disconnects the wallet to obtain a fresh ton_proof; the
   // guard must not redirect to /auth while that round-trip is in flight.
   const requestingProof = useTonProof()?.requestingProof;
-  // A wallet counts as authorized when it was verified via ton_proof (marker
-  // in localStorage) or holds a fresh, unexpired connect-item proof.
+  // A wallet counts as authorized when a stored ton_proof session exists for
+  // it. The session carries the backend-issued token the API checks.
+  // In dev builds the configured dev wallet stands in for TonConnect.
+  const walletSetup = getWalletSetup();
+  const manualWallet = getManualWallet();
+  const session = getAuthSession();
+  const sessionAddress =
+    wallet?.account?.address ||
+    manualWallet?.address ||
+    (DEV_WALLET_ENABLED ? DEV_WALLET_ADDRESS : null);
+  const hasSession =
+    Boolean(sessionAddress) && session?.address === sessionAddress;
+  // Existing TonConnect sessions predate the setup flag; the dev wallet and a
+  // connected TON wallet with a matching session also count as set up.
+  const setupComplete =
+    walletSetup?.done === true ||
+    DEV_WALLET_ENABLED ||
+    wallet?.account?.address === sessionAddress;
   const isAuthorized =
-    MOCKS_ENABLED ||
-    (isConnectionRestored &&
-      Boolean(wallet) &&
-      (getAuthedAddress() === wallet.account?.address || isProofFresh(wallet)));
+    MOCKS_ENABLED || (isConnectionRestored && hasSession && setupComplete);
 
   useEffect(() => {
     // Save the current page on route change (except auth)

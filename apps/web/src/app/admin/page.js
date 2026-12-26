@@ -4,8 +4,10 @@ import { ShieldAlert } from "lucide-react";
 import PageReveal from "@/components/page-reveal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  ApiKeys,
   DatabaseSettings,
   McpServer,
+  PlatformSettings,
   UsersPermissions,
 } from "@/src/app/admin/components";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -43,6 +45,8 @@ export default function AdminPage() {
   }
 
   const showDatabase = can("settings", "read") || can("settings", "update");
+  const showPlatform = can("settings", "read") || can("settings", "update");
+  const showApiKeys = can("settings", "read") || can("settings", "update");
   const showUsers =
     can("users", "read") ||
     can("users", "create") ||
@@ -51,15 +55,31 @@ export default function AdminPage() {
   const showMcp =
     admin || PERMISSION_RESOURCES.some((resource) => can(resource, "read"));
 
-  const defaultTab = showDatabase ? "database" : showUsers ? "users" : "mcp";
+  const defaultTab = showDatabase
+    ? "platform"
+    : showApiKeys
+      ? "apikeys"
+      : showUsers
+        ? "users"
+        : "mcp";
 
   return (
     <PageReveal>
       <Tabs defaultValue={defaultTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="w-fit">
+          {showPlatform && (
+            <TabsTrigger value="platform">
+              {t("admin.platform.title")}
+            </TabsTrigger>
+          )}
           {showDatabase && (
             <TabsTrigger value="database">
               {t("admin.database.title")}
+            </TabsTrigger>
+          )}
+          {showApiKeys && (
+            <TabsTrigger value="apikeys">
+              {t("admin.apiKeys.title")}
             </TabsTrigger>
           )}
           {showUsers && (
@@ -71,9 +91,23 @@ export default function AdminPage() {
         </TabsList>
 
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          {showPlatform && (
+            <TabsContent value="platform" className="mt-0">
+              <PlatformSettings canUpdate={can("settings", "update")} />
+            </TabsContent>
+          )}
           {showDatabase && (
             <TabsContent value="database" className="mt-0">
               <DatabaseSettings canUpdate={can("settings", "update")} />
+            </TabsContent>
+          )}
+          {showApiKeys && (
+            <TabsContent value="apikeys" className="mt-0">
+              <ApiKeys
+                canCreate={can("settings", "update")}
+                canUpdate={can("settings", "update")}
+                canDelete={can("settings", "update")}
+              />
             </TabsContent>
           )}
           {showUsers && (

@@ -1,6 +1,8 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import { CopyableValue } from "@/components/copyable-value";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import {
   Sheet,
   SheetContent,
@@ -25,6 +27,100 @@ function Field({ label, mono = false, children }) {
 function formatDetails(value) {
   if (value === undefined || value === null || value === "") return "";
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+function AssetLabel({ currency, network }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <CurrencyIcon symbol={currency} className="size-4" />
+      <span className="truncate font-medium">{currency}</span>
+      <span className="truncate text-muted-foreground">· {network}</span>
+    </span>
+  );
+}
+
+function hopMarkerClass(status) {
+  const key = String(status || "").toLowerCase();
+  if (key === "confirmed" || key === "success" || key === "completed") {
+    return "border-success bg-success";
+  }
+  if (key === "failed" || key === "error")
+    return "border-destructive bg-destructive";
+  if (key === "processing") return "border-info bg-info";
+  return "border-warning bg-warning";
+}
+
+function SwapPath({ path }) {
+  const { t } = useTranslations();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-medium text-muted-foreground">
+        {t("transactions.path")}
+      </span>
+      <ol className="flex flex-col">
+        {path.map((hop, index) => {
+          const last = index === path.length - 1;
+          return (
+            <li
+              key={
+                hop.tx_hash ||
+                `${hop.from_currency}-${hop.from_network}-${hop.to_currency}-${hop.to_network}`
+              }
+              className="relative flex gap-3 pb-3 last:pb-0"
+            >
+              {!last && (
+                <span className="absolute top-4 left-[5px] h-[calc(100%-8px)] w-px bg-border" />
+              )}
+              <span
+                className={`mt-1.5 size-3 shrink-0 rounded-full border-2 ${hopMarkerClass(hop.status)}`}
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    {t("transactions.step")} {index + 1}
+                    {hop.provider ? ` · ${hop.provider}` : ""}
+                  </span>
+                  <StatusBadge
+                    status={hop.status}
+                    label={t(`status.${hop.status}`) || hop.status}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 text-sm">
+                  <AssetLabel
+                    currency={hop.from_currency}
+                    network={hop.from_network}
+                  />
+                  <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
+                  <AssetLabel
+                    currency={hop.to_currency}
+                    network={hop.to_network}
+                  />
+                </div>
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {formatFullAmount(hop.amount_in)} {hop.from_currency} →{" "}
+                  {formatFullAmount(hop.amount_out)} {hop.to_currency}
+                  {typeof hop.rate === "number" && hop.rate > 0 && (
+                    <>
+                      {" "}
+                      · {t("transactions.rate")} {hop.rate}
+                    </>
+                  )}
+                </div>
+                {hop.tx_hash ? (
+                  <div className="font-mono text-xs break-all text-muted-foreground">
+                    <CopyableValue value={hop.tx_hash}>
+                      {hop.tx_hash}
+                    </CopyableValue>
+                  </div>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
 }
 
 export function TransactionDetailsSheet({ tx, open, onOpenChange }) {
@@ -81,6 +177,10 @@ export function TransactionDetailsSheet({ tx, open, onOpenChange }) {
               {tx.wallet_address ?? "-"}
             </CopyableValue>
           </Field>
+
+          {Array.isArray(tx.swap_path) && tx.swap_path.length > 0 && (
+            <SwapPath path={tx.swap_path} />
+          )}
 
           {(failed || tx.error_code || tx.error_message) && (
             <div className="flex flex-col gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-3">

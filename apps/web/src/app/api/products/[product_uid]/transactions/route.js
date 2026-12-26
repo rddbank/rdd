@@ -11,7 +11,7 @@ export async function GET(request, { params }) {
     const data = await res.json();
 
     return NextResponse.json(data, { status: res.status });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to fetch product transactions" },
       { status: 500 },
@@ -37,7 +37,7 @@ export async function POST(request, { params }) {
 
     const data = await res.json();
     return NextResponse.json(data, { status: res.status });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to create product transaction" },
       { status: 500 },

@@ -626,6 +626,7 @@ export default function StatsPage() {
                                       }
                                     />
                                     <Pie
+                                      isAnimationActive={false}
                                       data={conversionData}
                                       dataKey="value"
                                       nameKey="key"

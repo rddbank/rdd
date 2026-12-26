@@ -27,7 +27,6 @@ export default function ServiceForm({
   setNetworkId,
   currencySymbol,
   setCurrencySymbol,
-  editingService,
   isEditing,
   onSubmit,
   submitting,

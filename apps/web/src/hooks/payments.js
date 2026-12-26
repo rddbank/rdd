@@ -4,6 +4,7 @@
 import { useTonWallet } from "@tonconnect/ui-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTonProof } from "@/components/ton-proof-manager";
+import { DEV_WALLET_ENABLED } from "@/src/lib/dev-wallet";
 import { MOCKS_ENABLED } from "@/src/lib/mock/config";
 import { makeLiveProjectTransaction } from "@/src/lib/mock/live";
 import { buildTonProofBody, markWalletAuthed } from "@/src/lib/ton-proof";
@@ -176,7 +177,7 @@ export function usePaymentsPage() {
       return;
     }
 
-    if (!MOCKS_ENABLED && !tonWallet?.account?.address) {
+    if (!MOCKS_ENABLED && !DEV_WALLET_ENABLED && !tonWallet?.account?.address) {
       setCreateError("Wallet not connected");
       return;
     }
@@ -212,7 +213,7 @@ export function usePaymentsPage() {
       for (let attempt = 0; attempt < 2; attempt++) {
         let tonProof;
 
-        if (!MOCKS_ENABLED) {
+        if (!MOCKS_ENABLED && !DEV_WALLET_ENABLED) {
           // ton_proof payloads are single-use: a spent proof forces a wallet
           // reconnect so the wallet signs a fresh backend-issued payload.
           const { account, item } = await requestProof({
@@ -242,7 +243,7 @@ export function usePaymentsPage() {
 
       if (!MOCKS_ENABLED && proofAccount) {
         markSpent(proofPayload);
-        markWalletAuthed(proofAccount.address);
+        markWalletAuthed(proofAccount.address, data?.auth_token);
       }
 
       setCreatedTx(data);

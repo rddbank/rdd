@@ -215,6 +215,133 @@ function countryFor(id) {
   return MOCK_COUNTRIES[hashOf(id) % MOCK_COUNTRIES.length];
 }
 
+function fakeHash(seed) {
+  let hex = "";
+  for (let i = 0; i < 8; i += 1) {
+    hex += hashOf(`${seed}:${i}`).toString(16).padStart(8, "0");
+  }
+  return `0x${hex}`;
+}
+
+function makeHop({
+  from_currency,
+  from_network,
+  to_currency,
+  to_network,
+  amount_in,
+  amount_out,
+  provider,
+  status = "confirmed",
+  seed,
+  at,
+}) {
+  return {
+    from_currency,
+    from_network,
+    to_currency,
+    to_network,
+    amount_in,
+    amount_out,
+    rate:
+      amount_in && amount_out
+        ? Number((amount_out / amount_in).toFixed(6))
+        : null,
+    provider,
+    tx_hash: fakeHash(seed),
+    status,
+    timestamp: at,
+  };
+}
+
+const SWAP_PROVIDERS = ["SwapFlow", "Relay", "ChangeNow", "Sideshift"];
+
+// Builds swap hops for an arbitrary node chain: each consecutive pair of
+// [currency, network] nodes becomes one stage. Supports failed/pending cuts.
+function pathFromNodes({ id, nodes, amount, ago, failedAt, pendingAt }) {
+  const stages = [];
+
+  for (let i = 0; i < nodes.length - 1; i += 1) {
+    if (failedAt !== undefined && i > failedAt) break;
+
+    let status = "confirmed";
+    if (failedAt === i) {
+      status = "failed";
+    } else if (pendingAt !== undefined && i >= pendingAt) {
+      status = i === pendingAt ? "processing" : "pending";
+    }
+
+    const value = i === 0 ? amount : stages[i - 1].amount_out;
+    const out = Number(
+      (value * (0.982 + (hashOf(`${id}:${i}`) % 14) / 1000)).toFixed(8),
+    );
+    const [fromCurrency, fromNetwork] = nodes[i];
+    const [toCurrency, toNetwork] = nodes[i + 1];
+
+    stages.push(
+      makeHop({
+        from_currency: fromCurrency,
+        from_network: fromNetwork,
+        to_currency: toCurrency,
+        to_network: toNetwork,
+        amount_in: value,
+        amount_out: out,
+        provider: SWAP_PROVIDERS[hashOf(`${id}:p${i}`) % SWAP_PROVIDERS.length],
+        status,
+        seed: `${id}:${i}`,
+        at: iso(nowSec - ago + i * 90),
+      }),
+    );
+
+    if (status === "failed") break;
+  }
+
+  return stages.length ? stages : undefined;
+}
+
+// Canonical routed nodes: swap to USDT on the source network, bridge USDT to
+// the payout network, swap to the payout asset.
+function canonicalNodes(fromCurrency, fromNetwork, toCurrency, toNetwork) {
+  const nodes = [[fromCurrency, fromNetwork]];
+  let currency = fromCurrency;
+  let network = fromNetwork;
+
+  if (currency !== "USDT") {
+    nodes.push(["USDT", network]);
+    currency = "USDT";
+  }
+  if (network !== toNetwork) {
+    nodes.push(["USDT", toNetwork]);
+    network = toNetwork;
+  }
+  if (currency !== toCurrency || network !== toNetwork) {
+    nodes.push([toCurrency, toNetwork]);
+  }
+
+  return nodes;
+}
+
+// Canonical routed path. Empty when payment is direct.
+function routedPath({
+  id,
+  fromCurrency,
+  fromNetwork,
+  toCurrency,
+  toNetwork,
+  amount,
+  ago,
+  failedAt,
+  pendingAt,
+}) {
+  return pathFromNodes({
+    id,
+    nodes: canonicalNodes(fromCurrency, fromNetwork, toCurrency, toNetwork),
+    amount,
+    ago,
+    failedAt,
+    pendingAt,
+  });
+}
+
 function makeTransaction({
   id,
   project_uid,
@@ -231,6 +358,7 @@ function makeTransaction({
   error_message,
   failure_stage,
   error_details,
+  swap_path,
 }) {
   const reason =
     status === "failed"
@@ -251,6 +379,7 @@ function makeTransaction({
     network,
     country,
     ...(title ? { title } : {}),
+    ...(swap_path?.length ? { swap_path } : {}),
     ...(reason?.error_code
       ? {
           error_code: reason.error_code,
@@ -525,6 +654,226 @@ export const MOCK_TRANSACTIONS = [
     ago: 3 * DAY,
     from_address: BUYERS.eth,
   }),
+
+  // Swap-routed payments: the payer asset differs from the project payout,
+  // so the transaction walks a multi-stage path before reaching the wallet.
+  makeTransaction({
+    id: "tx_s01f4a9c2e17",
+    project_uid: "prj_rd_store",
+    amount: 250,
+    currency_symbol: "USDT",
+    network: "TON",
+    status: "confirmed",
+    ago: 3 * HOUR,
+    from_address: BUYERS.ton[0],
+    title: "Swap order #1046",
+    swap_path: routedPath({
+      id: "tx_s01f4a9c2e17",
+      fromCurrency: "USDT",
+      fromNetwork: "TON",
+      toCurrency: "GRAM",
+      toNetwork: "TON",
+      amount: 250,
+      ago: 3 * HOUR,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_a8d1f5b39c1",
+    project_uid: "prj_rd_store",
+    amount: 420,
+    currency_symbol: "TRX",
+    network: "TRON",
+    status: "processing",
+    ago: 12 * MINUTE,
+    from_address: BUYERS.tron,
+    title: "Swap order #1047",
+    swap_path: routedPath({
+      id: "mh_a8d1f5b39c1",
+      fromCurrency: "TRX",
+      fromNetwork: "TRON",
+      toCurrency: "GRAM",
+      toNetwork: "TON",
+      amount: 420,
+      ago: 12 * MINUTE,
+      pendingAt: 2,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_c5e7a9d421e2",
+    project_uid: "prj_nft_pass",
+    amount: 95,
+    currency_symbol: "USDT",
+    network: "TON",
+    status: "confirmed",
+    ago: 7 * HOUR,
+    from_address: BUYERS.ton[2],
+    title: "Swap mint #207",
+    swap_path: routedPath({
+      id: "mh_c5e7a9d421e2",
+      fromCurrency: "USDT",
+      fromNetwork: "TON",
+      toCurrency: "ETH",
+      toNetwork: "Ethereum",
+      amount: 95,
+      ago: 7 * HOUR,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_2b6f8c5193d4",
+    project_uid: "prj_coffee",
+    amount: 55,
+    currency_symbol: "GRAM",
+    network: "TON",
+    status: "confirmed",
+    ago: 1 * DAY,
+    from_address: BUYERS.ton[1],
+    title: "Swap beans order",
+    swap_path: routedPath({
+      id: "mh_2b6f8c5193d4",
+      fromCurrency: "GRAM",
+      fromNetwork: "TON",
+      toCurrency: "USDT",
+      toNetwork: "TRON",
+      amount: 55,
+      ago: 1 * DAY,
+    }),
+  }),
+  makeTransaction({
+    id: "tx_s05e9c3a7b64",
+    project_uid: "prj_heart_fund",
+    amount: 300,
+    currency_symbol: "USDT",
+    network: "TON",
+    status: "failed",
+    ago: 2 * DAY,
+    from_address: BUYERS.ton[2],
+    title: "Swap donation",
+    swap_path: routedPath({
+      id: "tx_s05e9c3a7b64",
+      fromCurrency: "USDT",
+      fromNetwork: "TON",
+      toCurrency: "GRAM",
+      toNetwork: "TON",
+      amount: 300,
+      ago: 2 * DAY,
+      failedAt: 0,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_1d4b8c7345e6",
+    project_uid: "prj_clean_water",
+    amount: 0.9,
+    currency_symbol: "ETH",
+    network: "Ethereum",
+    status: "pending",
+    ago: 40 * MINUTE,
+    from_address: BUYERS.eth,
+    title: "Swap donation",
+    swap_path: routedPath({
+      id: "mh_1d4b8c7345e6",
+      fromCurrency: "ETH",
+      fromNetwork: "Ethereum",
+      toCurrency: "GRAM",
+      toNetwork: "TON",
+      amount: 0.9,
+      ago: 40 * MINUTE,
+      pendingAt: 1,
+    }),
+  }),
+
+  // Longer routes: 4–5 swap stages before the payout asset.
+  makeTransaction({
+    id: "mh_2e5c9d8176f7",
+    project_uid: "prj_nft_pass",
+    amount: 40,
+    currency_symbol: "GRAM",
+    network: "TON",
+    status: "confirmed",
+    ago: 5 * HOUR,
+    from_address: BUYERS.ton[0],
+    title: "Swap mint #208",
+    swap_path: pathFromNodes({
+      id: "mh_2e5c9d8176f7",
+      nodes: [
+        ["GRAM", "TON"],
+        ["USDT", "TON"],
+        ["USDT", "TRON"],
+        ["USDT", "Ethereum"],
+        ["ETH", "Ethereum"],
+      ],
+      amount: 40,
+      ago: 5 * HOUR,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_3f6d0e9248a9",
+    project_uid: "prj_rd_store",
+    amount: 0.6,
+    currency_symbol: "ETH",
+    network: "Ethereum",
+    status: "processing",
+    ago: 20 * MINUTE,
+    from_address: BUYERS.eth,
+    title: "Swap order #1048",
+    swap_path: pathFromNodes({
+      id: "mh_3f6d0e9248a9",
+      nodes: [
+        ["ETH", "Ethereum"],
+        ["USDC", "Ethereum"],
+        ["USDT", "Ethereum"],
+        ["USDT", "TON"],
+        ["GRAM", "TON"],
+      ],
+      amount: 0.6,
+      ago: 20 * MINUTE,
+      pendingAt: 3,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_4a7e1f0359b0",
+    project_uid: "prj_coffee",
+    amount: 120,
+    currency_symbol: "USDC",
+    network: "Ethereum",
+    status: "confirmed",
+    ago: 2 * DAY,
+    from_address: BUYERS.eth,
+    title: "Swap beans order",
+    swap_path: pathFromNodes({
+      id: "mh_4a7e1f0359b0",
+      nodes: [
+        ["USDC", "Ethereum"],
+        ["USDT", "Ethereum"],
+        ["USDT", "TON"],
+        ["USDT", "TRON"],
+      ],
+      amount: 120,
+      ago: 2 * DAY,
+    }),
+  }),
+  makeTransaction({
+    id: "mh_5b8f2a1460c1",
+    project_uid: "prj_clean_water",
+    amount: 2.5,
+    currency_symbol: "ETH",
+    network: "Ethereum",
+    status: "failed",
+    ago: 6 * DAY,
+    from_address: BUYERS.eth,
+    title: "Swap donation",
+    swap_path: pathFromNodes({
+      id: "mh_5b8f2a1460c1",
+      nodes: [
+        ["ETH", "Ethereum"],
+        ["USDT", "Ethereum"],
+        ["USDT", "TON"],
+        ["GRAM", "TON"],
+      ],
+      amount: 2.5,
+      ago: 6 * DAY,
+      failedAt: 1,
+    }),
+  }),
 ];
 
 // Extra demo rows so lists and pagination have volume.
@@ -546,6 +895,36 @@ const demoTransactions = Array.from(
     const project =
       MOCK_PROJECTS[index % MOCK_PROJECTS.length] || MOCK_PROJECTS[0];
 
+    // Every ninth demo payment arrives in a foreign asset, so it is routed
+    // through a multi-stage swap path before reaching the project wallet.
+    const altProject = MOCK_PROJECTS[(index * 7 + 3) % MOCK_PROJECTS.length];
+    const routed =
+      index % 9 === 0 &&
+      altProject &&
+      (altProject.currency_symbol !== project.currency_symbol ||
+        altProject.network !== project.network);
+
+    const incomingCurrency = routed
+      ? altProject.currency_symbol
+      : project.currency_symbol || sample.currency_symbol || "GRAM";
+    const incomingNetwork = routed
+      ? altProject.network
+      : project.network || sample.network || "TON";
+
+    const amount = Number((((index * 37) % 9000) / 10 + 1.25).toFixed(2));
+
+    const nodes = routed
+      ? canonicalNodes(
+          incomingCurrency,
+          incomingNetwork,
+          project.currency_symbol,
+          project.network,
+        )
+      : null;
+    // Multi-hop routes (2+ swaps) get the mh_ id prefix.
+    const multiHop = nodes && nodes.length > 2;
+    const id = `${multiHop ? "mh" : "tx"}_demo${String(index + 1).padStart(4, "0")}`;
+
     // Chaotic timing: random over last 90 days with bursts near recent periods
     const burst = Math.random() < 0.25 ? Math.random() * 3 * DAY : 0;
     const ago = Math.floor(
@@ -553,19 +932,19 @@ const demoTransactions = Array.from(
     );
 
     return makeTransaction({
-      id: `tx_demo${String(index + 1).padStart(4, "0")}`,
+      id,
       project_uid:
         project.project_uid ||
         sample.project_uid ||
         MOCK_PROJECTS[0].project_uid,
-      amount: Number((((index * 37) % 9000) / 10 + 1.25).toFixed(2)),
-      currency_symbol:
-        project.currency_symbol || sample.currency_symbol || "GRAM",
-      network: project.network || sample.network || "TON",
+      amount,
+      currency_symbol: incomingCurrency,
+      network: incomingNetwork,
       status: DEMO_STATUSES[index % DEMO_STATUSES.length],
       ago,
       from_address: sample.wallet_address || MOCK_WALLET,
       title: `Demo order #${2000 + index}`,
+      swap_path: nodes ? pathFromNodes({ id, nodes, amount, ago }) : undefined,
     });
   },
 );
@@ -911,14 +1290,82 @@ export const MOCK_SERVICES = [
   },
 ];
 
+export const MOCK_WALLETS = [
+  { id: 1, address: MOCK_WALLET, network_id: 1, network_name: "TON" },
+  { id: 2, address: BUYERS.ton[0], network_id: 1, network_name: "TON" },
+  { id: 3, address: BUYERS.ton[1], network_id: 1, network_name: "TON" },
+  { id: 4, address: BUYERS.ton[2], network_id: 1, network_name: "TON" },
+  { id: 5, address: BUYERS.tron, network_id: 2, network_name: "TRON" },
+  { id: 6, address: BUYERS.eth, network_id: 3, network_name: "Ethereum" },
+];
+
+export const MOCK_WIDGETS = [
+  {
+    id: 1,
+    widget_uid: "w_mock_store_link",
+    project_id: 1,
+    type: "payment_link",
+    title: "Store checkout link",
+    description: "Shareable payment link for store orders",
+    amount: null,
+    currency_symbol: null,
+    billing_period: null,
+    success_url: null,
+    failed_url: null,
+    callback_url: null,
+    content_url: null,
+    is_active: true,
+    created_at: iso(nowSec - 30 * DAY),
+    updated_at: iso(nowSec - 30 * DAY),
+  },
+  {
+    id: 2,
+    widget_uid: "w_mock_fund_button",
+    project_id: 2,
+    type: "pay_button",
+    title: "Donate button",
+    description: "Fixed-amount donation button for the fund",
+    amount: "25",
+    currency_symbol: "GRAM",
+    billing_period: null,
+    success_url: "https://rddbank.com/fund/thanks",
+    failed_url: null,
+    callback_url: null,
+    content_url: null,
+    is_active: true,
+    created_at: iso(nowSec - 20 * DAY),
+    updated_at: iso(nowSec - 20 * DAY),
+  },
+  {
+    id: 3,
+    widget_uid: "w_mock_coffee_paywall",
+    project_id: 3,
+    type: "paywall",
+    title: "Beans paywall",
+    description: "Unlock the roastery page after payment",
+    amount: null,
+    currency_symbol: null,
+    billing_period: null,
+    success_url: null,
+    failed_url: null,
+    callback_url: null,
+    content_url: "https://coffee.example.com/beans",
+    is_active: true,
+    created_at: iso(nowSec - 10 * DAY),
+    updated_at: iso(nowSec - 10 * DAY),
+  },
+];
+
 export const db = {
   networks: MOCK_NETWORKS,
   currencies: MOCK_CURRENCIES,
+  wallets: MOCK_WALLETS.map((wallet) => ({ ...wallet })),
   projects: MOCK_PROJECTS,
   transactions: MOCK_TRANSACTIONS,
   comments: MOCK_COMMENTS,
   products: MOCK_PRODUCTS,
   services: MOCK_SERVICES,
+  widgets: MOCK_WIDGETS.map((widget) => ({ ...widget })),
 };
 
 export function networkName(networkId) {

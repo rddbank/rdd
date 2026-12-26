@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CurrencyIcon } from "@/components/ui/currency-icon";
-import { Form, FormField, FormSection } from "@/components/ui/form";
+import { Form, FormField } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { NetworkIcon } from "@/components/ui/network-icon";
 import {

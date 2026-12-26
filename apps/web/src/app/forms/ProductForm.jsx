@@ -29,7 +29,6 @@ export default function ProductForm({
   setNetworkId,
   currencySymbol,
   setCurrencySymbol,
-  editingProduct,
   isEditing,
   onSubmit,
   submitting,

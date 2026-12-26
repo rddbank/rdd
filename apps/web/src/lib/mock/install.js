@@ -63,6 +63,28 @@ export function installMockFetch() {
       url.pathname.startsWith("/api/") &&
       (url.origin === window.location.origin || url.origin === apiOrigin);
 
+    // CoinGecko exchange rates are an external API; serve canned rates in
+    // mock mode so the dashboard does not depend on network access.
+    if (
+      url.hostname === "api.coingecko.com" &&
+      url.pathname === "/api/v3/simple/price"
+    ) {
+      const MOCK_USD_PRICES = {
+        "the-open-network": 2.45,
+        tether: 1,
+        "usd-coin": 1,
+        ethereum: 3100,
+        tron: 0.28,
+        notcoin: 0.006,
+        bitcoin: 95000,
+      };
+      const data = {};
+      for (const id of url.searchParams.get("ids")?.split(",") || []) {
+        if (MOCK_USD_PRICES[id]) data[id] = { usd: MOCK_USD_PRICES[id] };
+      }
+      return jsonResponse(data);
+    }
+
     if (!isApiRequest) {
       return originalFetch(input, init);
     }

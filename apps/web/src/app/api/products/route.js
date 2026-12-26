@@ -19,7 +19,7 @@ export async function GET(request) {
     const data = await res.json();
 
     return NextResponse.json(data);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to fetch products" },
       { status: 500 },
@@ -42,7 +42,7 @@ export async function POST(request) {
 
     const data = await res.json();
     return NextResponse.json(data, { status: res.status });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { status: "error", error: "Failed to create product" },
       { status: 500 },

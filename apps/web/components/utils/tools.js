@@ -59,7 +59,7 @@ export function getDonationLink(projectUid) {
   if (!projectUid) return "";
 
   const base = (
-    process.env.NEXT_PUBLIC_PAY_URL || "https://my.rddbank.com/pay"
+    process.env.NEXT_PUBLIC_PAY_URL || `${window.location.origin}/pay`
   ).replace(/\/$/, "");
 
   return `${base}/donation?project_uid=${encodeURIComponent(projectUid)}`;

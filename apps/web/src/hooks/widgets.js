@@ -34,9 +34,13 @@ export function useWidgetsPage() {
   const {
     projects,
     setProjects,
+    networks,
+    networksMap,
     selectedProject,
+    selectedNetwork,
     setSelectedProject,
     loadingProjects,
+    loadingNetworks,
   } = useProjects(wallet);
 
   const [widgets, setWidgets] = useState([]);
@@ -257,9 +261,13 @@ export function useWidgetsPage() {
     wallet,
     projects,
     setProjects,
+    networks,
+    networksMap,
     selectedProject,
+    selectedNetwork,
     setSelectedProject,
     loadingProjects,
+    loadingNetworks,
 
     widgets,
     filteredWidgets,

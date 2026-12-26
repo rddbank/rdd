@@ -62,8 +62,8 @@ export default function DonationsPage() {
           text: "Support this project with your donation",
           url: donationLink,
         });
-      } catch (err) {
-        console.log("Share canceled or failed:", err);
+      } catch {
+        // share canceled or failed
       }
     } else {
       copyDonationLink(projectUid);

@@ -57,19 +57,44 @@ export function buildTonProofBody(account, item) {
   };
 }
 
-export function getAuthedAddress() {
+// The stored session is { address }: the credential itself lives in an
+// HttpOnly cookie set by the backend, so it is never readable from JS.
+// Legacy entries may still carry `token` (sent as Bearer until they expire).
+// Plain-string values written by older versions are not sessions.
+function readSession() {
   if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(AUTH_STORAGE_KEY);
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.address === "string") {
+      return { address: parsed.address, token: parsed.token ?? null };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-export function markWalletAuthed(address) {
+export function getAuthSession() {
+  return readSession();
+}
+
+export function getAuthedAddress() {
+  return readSession()?.address ?? null;
+}
+
+export function getAuthToken() {
+  return readSession()?.token ?? null;
+}
+
+export function markWalletAuthed(address, _token = null) {
   if (typeof window === "undefined" || !address) return;
   try {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, address);
+    window.localStorage.setItem(
+      AUTH_STORAGE_KEY,
+      JSON.stringify({ address, token: null }),
+    );
   } catch {}
 }
 
@@ -77,5 +102,12 @@ export function clearWalletAuth() {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {}
+  // Expire the HttpOnly session cookie on the backend as well.
+  try {
+    fetch(`${API}/api/wallet-session/logout`, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => {});
   } catch {}
 }

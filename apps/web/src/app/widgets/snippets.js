@@ -42,7 +42,7 @@ export function buildSnippets(widget, { amount, buttonLabel } = {}) {
       title: "Pay button (HTML)",
       description:
         "Drop-in anchor styled as a button. Opens the hosted checkout.",
-      code: `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="rdp-pay-button" data-rdp-widget="${widget.widget_uid}">${escapeHtml(buttonText)}</a>`,
+      code: `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="rdp-pay-button" data-rdp-widget="${widget.widget_uid}">${escapeHtml(buttonText)}</a>`,
     },
     {
       id: "modal",
@@ -67,7 +67,7 @@ export function buildSnippets(widget, { amount, buttonLabel } = {}) {
       id: "subscription",
       title: "Subscription note",
       description: `Billed ${widget.billing_period || "month"}ly at the fixed price. Recurring charges require the payer to re-authorize each period.`,
-      code: `<!-- ${widget.title || "Subscription"}: ${widget.amount} ${currency} / ${widget.billing_period || "month"} -->\n<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Subscribe</a>`,
+      code: `<!-- ${widget.title || "Subscription"}: ${widget.amount} ${currency} / ${widget.billing_period || "month"} -->\n<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Subscribe</a>`,
     });
   }
 

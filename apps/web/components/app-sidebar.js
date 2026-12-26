@@ -6,10 +6,13 @@ import {
   Blocks,
   Briefcase,
   ChevronsUpDown,
+  FlaskConical,
   Heart,
+  Landmark,
   LineChart,
   LogOut,
   Package,
+  Route,
   Settings,
   ShieldCheck,
   Target,
@@ -24,6 +27,7 @@ import { MiddleEllipsis } from "@/components/middle-ellipsis";
 import { SettingsDialog } from "@/components/settings-dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -49,6 +53,7 @@ export function AppSidebar() {
   const wallet = useTonWallet();
   const [mounted, setMounted] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [testnet, setTestnet] = useState(false);
   const [comingSoonSection, setComingSoonSection] = useState(null);
   const userFriendlyAddress = useAppWallet();
   const pathname = usePathname();
@@ -57,7 +62,14 @@ export function AppSidebar() {
 
   useEffect(() => {
     setMounted(true);
+    setTestnet(localStorage.getItem("rd-testnet") === "1");
   }, []);
+
+  const handleTestnetChange = (checked) => {
+    const value = checked === true;
+    setTestnet(value);
+    localStorage.setItem("rd-testnet", value ? "1" : "0");
+  };
 
   const handleDisconnect = async () => {
     localStorage.removeItem("lastPage");
@@ -78,6 +90,12 @@ export function AppSidebar() {
       perm: ["transactions", "read"],
     },
     {
+      href: "/wallets",
+      label: t("sidebar.wallets"),
+      icon: Landmark,
+      perm: ["projects", "read"],
+    },
+    {
       href: "/balance",
       label: t("sidebar.balance"),
       icon: Wallet,
@@ -94,17 +112,25 @@ export function AppSidebar() {
       label: t("sidebar.products"),
       icon: Package,
       perm: ["products", "read"],
+      comingSoon: true,
     },
     {
       href: "/services",
       label: t("sidebar.services"),
       icon: Briefcase,
       perm: ["services", "read"],
+      comingSoon: true,
     },
     {
       href: "/widgets",
       label: t("sidebar.widgets"),
       icon: Blocks,
+      perm: ["projects", "read"],
+    },
+    {
+      href: "/routing",
+      label: t("sidebar.routing"),
+      icon: Route,
       perm: ["projects", "read"],
     },
     {
@@ -158,6 +184,11 @@ export function AppSidebar() {
               className="h-3 w-auto max-w-full object-contain object-left dark:invert"
             />
           </div>
+          {mounted && testnet && (
+            <span className="shrink-0 rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning group-data-[collapsible=icon]:hidden">
+              {t("sidebar.testnet")}
+            </span>
+          )}
         </Link>
       </SidebarHeader>
 
@@ -258,6 +289,16 @@ export function AppSidebar() {
                   <Settings className="size-3.5 shrink-0" />
                   <span>{t("sidebar.settings")}</span>
                 </DropdownMenuItem>
+
+                <DropdownMenuCheckboxItem
+                  checked={testnet}
+                  onCheckedChange={handleTestnetChange}
+                  onSelect={(event) => event.preventDefault()}
+                  className="rounded-lg"
+                >
+                  <FlaskConical className="size-3.5 shrink-0" />
+                  <span>{t("sidebar.testnet")}</span>
+                </DropdownMenuCheckboxItem>
 
                 <DropdownMenuItem
                   variant="destructive"
