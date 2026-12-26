@@ -1,4 +1,4 @@
-name: pay-platform
+name: red-diamond
 
 x-backend-env: &backend-env
   PHX_SERVER: "true"
@@ -51,7 +51,7 @@ services:
       - backups:/backups
 
   backend-migrate:
-    image: pay-platform-backend:latest
+    image: red-diamond-backend:latest
     build: ./apps/backend
     depends_on:
       postgres:
@@ -60,7 +60,7 @@ services:
     command: ["/app/bin/blockchain_app", "eval", "BlockchainApp.Release.setup()"]
 
   backend:
-    image: pay-platform-backend:latest
+    image: red-diamond-backend:latest
     restart: unless-stopped
     depends_on:
       backend-migrate:
@@ -70,7 +70,7 @@ services:
       - "4000"
 
   web:
-    image: pay-platform-web:latest
+    image: red-diamond-web:latest
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -87,7 +87,7 @@ services:
       - "3000"
 
   pay:
-    image: pay-platform-pay:latest
+    image: red-diamond-pay:latest
     build:
       context: .
       dockerfile: apps/pay/Dockerfile

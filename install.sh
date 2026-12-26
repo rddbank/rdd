@@ -1,21 +1,20 @@
 #!/bin/sh
-# pay-platform one-command installer (macOS / Linux).
+# Red Diamond one-command installer (macOS / Linux).
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/<org>/<repo>/main/install.sh -o install.sh
-#   sh install.sh
+#   curl -fsSL https://raw.githubusercontent.com/rddbank/rdd/main/install.sh | sh
 #
 # Or, inside an existing clone:
 #   ./install.sh
 #
 # Non-interactive / overrides via environment:
 #   DOMAIN=pay.example.com TON_API_KEY=... REPO_URL=https://... sh install.sh
-#   INSTALL_DIR=/opt/pay-platform  — target directory (default: ~/pay-platform)
+#   INSTALL_DIR=/opt/red-diamond  — target directory (default: ~/red-diamond)
 
 set -eu
 
-REPO_URL="${REPO_URL:-}"
-INSTALL_DIR="${INSTALL_DIR:-$HOME/pay-platform}"
+REPO_URL="${REPO_URL:-https://github.com/rddbank/rdd.git}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/red-diamond}"
 
 info()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn()  { printf '\033[1;33m[warn]\033[0m %s\n' "$*"; }
@@ -212,7 +211,7 @@ deploy() {
     info "Deployment finished."
     cat <<EOF
 
-  pay-platform is up.
+  Red Diamond is up.
 
   App:        https://$DOMAIN   (Caddy obtains a TLS certificate automatically —
               DNS for $DOMAIN must already point to this machine, ports 80/443 open)

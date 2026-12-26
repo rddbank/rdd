@@ -1,6 +1,6 @@
-# pay-platform
+# Red Diamond
 
-Red Diamond Pay monorepo: payment backend, admin dashboard and payer-facing pay app.
+Red Diamond monorepo: payment backend, admin dashboard and payer-facing pay app.
 
 ## Structure
 
@@ -55,19 +55,18 @@ backend). Security-relevant variables:
 ### One-command install (macOS / Linux)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<org>/<repo>/main/install.sh -o install.sh
-sh install.sh
+curl -fsSL https://raw.githubusercontent.com/rddbank/rdd/main/install.sh | sh
 ```
 
-The script installs Docker if missing, clones the repo to `~/pay-platform`,
+The script installs Docker if missing, clones the repo to `~/red-diamond`,
 generates `.env` (secrets are created automatically; you will be asked for
 `DOMAIN` and `TON_API_KEY`), and runs `docker compose up -d --build`.
 
 Non-interactive overrides:
 
 ```bash
-DOMAIN=pay.example.com TON_API_KEY=... REPO_URL=https://github.com/<org>/<repo>.git \
-  INSTALL_DIR=/opt/pay-platform sh install.sh
+DOMAIN=pay.example.com TON_API_KEY=... \
+  INSTALL_DIR=/opt/red-diamond sh install.sh
 ```
 
 Requirements: ports 80/443 open and DNS for `DOMAIN` pointing at the machine —
