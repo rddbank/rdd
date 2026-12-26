@@ -14,7 +14,9 @@ defmodule BlockchainApp.Auth.TonProofTest do
 
     test "accepts timestamp as a decimal string" do
       request = TonProofFixtures.signed_proof()
-      request = put_in(request, ["proof", "timestamp"], Integer.to_string(request["proof"]["timestamp"]))
+
+      request =
+        put_in(request, ["proof", "timestamp"], Integer.to_string(request["proof"]["timestamp"]))
 
       # timestamp string must still verify: rebuild signature is not needed
       # because the wire value is normalized before hashing — but the signed

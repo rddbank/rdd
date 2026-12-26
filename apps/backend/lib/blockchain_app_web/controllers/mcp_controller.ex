@@ -2,13 +2,14 @@ defmodule BlockchainAppWeb.McpController do
   use BlockchainAppWeb, :controller
 
   alias BlockchainApp.Admin
+  alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.Mcp
 
   @protocol_version Mcp.protocol_version()
 
   # POST /admin/mcp - JSON-RPC endpoint for read-only MCP tools.
   def call(conn, _params) do
-    wallet = wallet_address(conn)
+    wallet = WalletSession.wallet_address(conn)
     mask = Admin.permissions_for(wallet)
 
     cond do
@@ -117,13 +118,6 @@ defmodule BlockchainAppWeb.McpController do
   defp dispatch("prompts/list", _params, _ctx), do: {:ok, %{prompts: []}}
 
   defp dispatch(_method, _params, _ctx), do: {:error, -32601, "Method not found"}
-
-  defp wallet_address(conn) do
-    case Plug.Conn.get_req_header(conn, "x-wallet-address") do
-      [header | _] -> header
-      _ -> nil
-    end
-  end
 
   defp forbidden(conn, status, error) do
     body = Jason.encode!(%{status: "error", error: error})

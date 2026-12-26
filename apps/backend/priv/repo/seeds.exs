@@ -11,8 +11,8 @@ networks = [
 ]
 
 Repo.insert_all(Network, networks,
-  on_conflict: {:replace, [:testnet]},
-  conflict_target: :name
+  on_conflict: :nothing,
+  conflict_target: [:name, :testnet]
 )
 
 network_ids =
@@ -47,8 +47,8 @@ currencies = [
 ]
 
 Repo.insert_all(Currency, currencies,
-  on_conflict: {:replace, [:name, :decimals, :contract_address, :network_id, :is_active]},
-  conflict_target: :symbol
+  on_conflict: {:replace, [:name, :decimals, :contract_address, :is_active]},
+  conflict_target: [:symbol, :network_id]
 )
 
 # Bootstrap admin users configured via :admin_wallets / ADMIN_WALLETS.

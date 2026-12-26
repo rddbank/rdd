@@ -75,7 +75,7 @@ defmodule BlockchainApp.Admin.Database do
            port: port,
            database: to_string(attrs[:database]),
            username: to_string(attrs[:username]),
-           password: if(is_nil(attrs[:password]), do: nil, else: to_string(attrs[:password])),
+           password: resolve_password(attrs),
            pool_size: pool_size
          ]}
       end
@@ -94,6 +94,46 @@ defmodule BlockchainApp.Admin.Database do
   end
 
   defp parse_int(_, _, _), do: {:error, :invalid_number}
+
+  # A blank/missing password keeps the currently configured credential — the
+  # admin UI submits "" when the field is left empty, which must not silently
+  # drop the password and produce a passwordless connection.
+  defp resolve_password(attrs) do
+    if blank?(attrs[:password]) do
+      current_password()
+    else
+      to_string(attrs[:password])
+    end
+  end
+
+  defp current_password do
+    env = Application.get_env(:blockchain_app, @repo, []) |> Map.new()
+
+    case env[:password] do
+      password when is_binary(password) and password != "" ->
+        password
+
+      _ ->
+        password_from_url(env[:url])
+    end
+  end
+
+  defp password_from_url(nil), do: nil
+
+  defp password_from_url(url) when is_binary(url) do
+    case URI.parse(url) do
+      %URI{userinfo: nil} ->
+        nil
+
+      %URI{userinfo: userinfo} ->
+        case String.split(userinfo, ":", parts: 2) do
+          [_username, password] -> URI.decode(password)
+          _ -> nil
+        end
+    end
+  end
+
+  defp password_from_url(_), do: nil
 
   defp blank?(nil), do: true
   defp blank?(value) when is_binary(value), do: String.trim(value) == ""

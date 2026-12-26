@@ -5,6 +5,7 @@ defmodule BlockchainAppWeb.TonProofController do
 
   alias BlockchainApp.Auth
   alias BlockchainApp.Auth.TonProof
+  alias BlockchainApp.Auth.WalletSession
 
   @doc """
   POST /ton-proof/payload
@@ -60,10 +61,16 @@ defmodule BlockchainAppWeb.TonProofController do
 
     with {:ok, raw_address} <- TonProof.verify(request),
          :ok <- consume_payload(request) do
+      token = session_token(raw_address)
+
+      conn =
+        if token, do: WalletSession.put_session_cookie(conn, token), else: conn
+
       json(conn, %{
         authenticated: true,
         address: raw_address,
-        network: params["network"]
+        network: params["network"],
+        token: token
       })
     else
       {:error, :payload_expired_or_used} ->
@@ -91,6 +98,14 @@ defmodule BlockchainAppWeb.TonProofController do
     conn
     |> put_status(400)
     |> json(%{authenticated: false, error: "missing_required_fields"})
+  end
+
+  # A session token is only meaningful when the proof was actually verified;
+  # with verification disabled the claimed address is not proof of ownership.
+  defp session_token(address) do
+    if Application.get_env(:blockchain_app, :ton_proof_enabled, true) do
+      WalletSession.sign(address)
+    end
   end
 
   defp consume_payload(request) do

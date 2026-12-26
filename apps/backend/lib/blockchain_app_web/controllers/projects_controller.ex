@@ -4,10 +4,14 @@ defmodule BlockchainAppWeb.ProjectsController do
   import Ecto.Query, only: [from: 2]
 
   alias BlockchainApp.Repo
+  alias BlockchainApp.Admin
+  alias BlockchainApp.Admin.Permissions
+  alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.Projects.Project
   alias BlockchainApp.Networks.Network
   alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Wallets.Wallet
+  alias BlockchainApp.Ton.Address
   alias BlockchainApp.Transactions
 
   @default_finalization_time 30 * 60
@@ -32,9 +36,10 @@ defmodule BlockchainAppWeb.ProjectsController do
     else
       with {:ok, network_id} <- parse_network_id(params["network_id"]),
            {:ok, _network} <- fetch_network(network_id),
-           {:ok, currency} <- fetch_active_currency(params["currency_symbol"]),
+           {:ok, currency} <- fetch_active_currency(params["currency_symbol"], network_id),
            :ok <- validate_currency_network(currency, network_id),
            wallet_address when is_binary(wallet_address) <- params["wallet_address"],
+           :ok <- authorize_project_wallet(conn, wallet_address),
            {:ok, secret_key} <- generate_secret_key() do
         # Start a transaction to create project and wallet together
         result =
@@ -139,77 +144,83 @@ defmodule BlockchainAppWeb.ProjectsController do
 
   # PATCH /projects/:project_uid - Update project name, network or currency
   def update(conn, %{"project_uid" => project_uid} = params) do
-    case Repo.get_by(Project, project_uid: project_uid) do
+    with %Project{} = project <- Repo.get_by(Project, project_uid: project_uid),
+         :ok <- authorize_project_access(conn, project) do
+      case build_project_update_params(project, params, [
+             :project_name,
+             :network_id,
+             :currency_symbol,
+             :min_amount,
+             :max_amount,
+             :goal,
+             :current_amount
+           ]) do
+        {:ok, update_params} ->
+          changeset = Project.changeset(project, update_params)
+
+          case Repo.update(changeset) do
+            {:ok, updated_project} ->
+              json(conn, %{
+                status: "ok",
+                message: "project_updated",
+                project: serialize_project(updated_project)
+              })
+
+            {:error, changeset} ->
+              conn
+              |> put_status(422)
+              |> json(%{
+                status: "error",
+                error: "validation_error",
+                errors: translate_errors(changeset)
+              })
+          end
+
+        {:error, reason} ->
+          render_project_update_error(conn, reason)
+      end
+    else
       nil ->
         conn
         |> put_status(404)
         |> json(%{status: "error", error: "project_not_found"})
 
-      %Project{} = project ->
-        case build_project_update_params(project, params, [
-               :project_name,
-               :network_id,
-               :currency_symbol,
-               :min_amount,
-               :max_amount,
-               :goal,
-               :current_amount
-             ]) do
-          {:ok, update_params} ->
-            changeset = Project.changeset(project, update_params)
-
-            case Repo.update(changeset) do
-              {:ok, updated_project} ->
-                json(conn, %{
-                  status: "ok",
-                  message: "project_updated",
-                  project: serialize_project(updated_project)
-                })
-
-              {:error, changeset} ->
-                conn
-                |> put_status(422)
-                |> json(%{
-                  status: "error",
-                  error: "validation_error",
-                  errors: translate_errors(changeset)
-                })
-            end
-
-          {:error, reason} ->
-            render_project_update_error(conn, reason)
-        end
+      reason ->
+        render_create_error(conn, reason)
     end
   end
 
   # DELETE /projects/:project_uid - Delete project
   def delete(conn, %{"project_uid" => project_uid}) do
-    case Repo.get_by(Project, project_uid: project_uid) do
+    with %Project{} = project <- Repo.get_by(Project, project_uid: project_uid),
+         :ok <- authorize_project_access(conn, project) do
+      case Repo.delete(project) do
+        {:ok, _deleted_project} ->
+          conn
+          |> put_status(200)
+          |> json(%{
+            status: "ok",
+            message: "project_deleted",
+            project_uid: project_uid
+          })
+
+        {:error, changeset} ->
+          conn
+          |> put_status(422)
+          |> json(%{
+            status: "error",
+            error: "deletion_failed",
+            errors: translate_errors(changeset)
+          })
+      end
+    else
       nil ->
         conn
         |> put_status(404)
         |> json(%{status: "error", error: "project_not_found"})
 
-      %Project{} = project ->
-        case Repo.delete(project) do
-          {:ok, _deleted_project} ->
-            conn
-            |> put_status(200)
-            |> json(%{
-              status: "ok",
-              message: "project_deleted",
-              project_uid: project_uid
-            })
-
-          {:error, changeset} ->
-            conn
-            |> put_status(422)
-            |> json(%{
-              status: "error",
-              error: "deletion_failed",
-              errors: translate_errors(changeset)
-            })
-        end
+      reason ->
+        render_create_error(conn, reason)
     end
   end
 
@@ -317,7 +328,6 @@ defmodule BlockchainAppWeb.ProjectsController do
       from(p in Project,
         left_join: n in Network,
         on: p.network_id == n.id,
-        where: p.wallet_address == ^address,
         order_by: [desc: p.created_at],
         select: %{
           project: p,
@@ -325,6 +335,9 @@ defmodule BlockchainAppWeb.ProjectsController do
         }
       )
       |> Repo.all()
+      # wallet_address is stored in whatever format the owner supplied;
+      # compare canonically so raw/friendly spellings of one wallet match.
+      |> Enum.filter(fn %{project: p} -> Address.equal?(p.wallet_address, address) end)
 
     # period param (English) - allowed values:
     # "1h", "24h", "7d", "1m", "1y", "all"
@@ -390,49 +403,52 @@ defmodule BlockchainAppWeb.ProjectsController do
   # PUT/PATCH /projects/:project_uid/settings
   # Update project settings: project_name, merchant_url, network_id, currency_symbol
   def update_settings(conn, %{"project_uid" => project_uid} = params) do
-    case Repo.get_by(Project, project_uid: project_uid) do
+    with %Project{} = project <- Repo.get_by(Project, project_uid: project_uid),
+         :ok <- authorize_project_access(conn, project) do
+      allowed_fields = [
+        :project_name,
+        :merchant_url,
+        :network_id,
+        :currency_symbol,
+        :min_amount,
+        :max_amount,
+        :finalization_time,
+        :goal,
+        :current_amount
+      ]
+
+      case build_project_update_params(project, params, allowed_fields) do
+        {:ok, update_params} ->
+          changeset = Project.changeset(project, update_params)
+
+          case Repo.update(changeset) do
+            {:ok, updated_project} ->
+              json(conn, %{
+                status: "ok",
+                project: serialize_project(updated_project)
+              })
+
+            {:error, changeset} ->
+              conn
+              |> put_status(422)
+              |> json(%{
+                status: "error",
+                error: "validation_error",
+                errors: translate_errors(changeset)
+              })
+          end
+
+        {:error, reason} ->
+          render_project_update_error(conn, reason)
+      end
+    else
       nil ->
         conn
         |> put_status(404)
         |> json(%{status: "error", error: "project_not_found"})
 
-      %Project{} = project ->
-        allowed_fields = [
-          :project_name,
-          :merchant_url,
-          :network_id,
-          :currency_symbol,
-          :min_amount,
-          :max_amount,
-          :finalization_time,
-          :goal,
-          :current_amount
-        ]
-
-        case build_project_update_params(project, params, allowed_fields) do
-          {:ok, update_params} ->
-            changeset = Project.changeset(project, update_params)
-
-            case Repo.update(changeset) do
-              {:ok, updated_project} ->
-                json(conn, %{
-                  status: "ok",
-                  project: serialize_project(updated_project)
-                })
-
-              {:error, changeset} ->
-                conn
-                |> put_status(422)
-                |> json(%{
-                  status: "error",
-                  error: "validation_error",
-                  errors: translate_errors(changeset)
-                })
-            end
-
-          {:error, reason} ->
-            render_project_update_error(conn, reason)
-        end
+      reason ->
+        render_create_error(conn, reason)
     end
   end
 
@@ -474,7 +490,13 @@ defmodule BlockchainAppWeb.ProjectsController do
 
     with {:ok, network_id} <- resolve_target_network_id(project, params, network_requested?),
          {:ok, currency} <-
-           resolve_target_currency(project, params, network_requested?, currency_requested?),
+           resolve_target_currency(
+             project,
+             params,
+             network_id,
+             network_requested?,
+             currency_requested?
+           ),
          :ok <-
            validate_requested_currency_network(
              network_id,
@@ -548,13 +570,13 @@ defmodule BlockchainAppWeb.ProjectsController do
   defp resolve_target_network_id(%Project{} = project, _params, false),
     do: {:ok, project.network_id}
 
-  defp resolve_target_currency(_project, params, _network_requested?, true),
-    do: fetch_active_currency(params["currency_symbol"])
+  defp resolve_target_currency(_project, params, network_id, _network_requested?, true),
+    do: fetch_active_currency(params["currency_symbol"], network_id)
 
-  defp resolve_target_currency(%Project{} = project, _params, true, false),
-    do: fetch_currency(project.currency_symbol)
+  defp resolve_target_currency(%Project{} = project, _params, network_id, true, false),
+    do: fetch_currency(project.currency_symbol, network_id)
 
-  defp resolve_target_currency(_project, _params, false, false), do: {:ok, nil}
+  defp resolve_target_currency(_project, _params, _network_id, false, false), do: {:ok, nil}
 
   defp validate_requested_currency_network(_network_id, nil, false, false), do: :ok
 
@@ -580,10 +602,10 @@ defmodule BlockchainAppWeb.ProjectsController do
     end
   end
 
-  defp fetch_active_currency(symbol_raw) do
+  defp fetch_active_currency(symbol_raw, network_id) do
     symbol = normalize_optional_string(symbol_raw)
 
-    case symbol && Repo.get(Currency, symbol) do
+    case symbol && find_currency(symbol, network_id) do
       nil ->
         {:error, {:unknown_currency, symbol_raw}}
 
@@ -595,12 +617,26 @@ defmodule BlockchainAppWeb.ProjectsController do
     end
   end
 
-  defp fetch_currency(symbol_raw) do
+  defp fetch_currency(symbol_raw, network_id) do
     symbol = normalize_optional_string(symbol_raw)
 
-    case symbol && Repo.get(Currency, symbol) do
+    case symbol && find_currency(symbol, network_id) do
       nil -> {:error, {:unknown_currency, symbol_raw}}
       %Currency{} = currency -> {:ok, currency}
+    end
+  end
+
+  # Prefer the currency pinned to the target network; fall back to a
+  # symbol-only match so callers can still report currency_network_mismatch.
+  defp find_currency(symbol, network_id) do
+    Repo.get_by(Currency, symbol: symbol, network_id: network_id) ||
+      currency_by_symbol(symbol)
+  end
+
+  defp currency_by_symbol(symbol) do
+    case Repo.all(from(c in Currency, where: c.symbol == ^symbol)) do
+      [currency] -> currency
+      _ -> nil
     end
   end
 
@@ -622,7 +658,56 @@ defmodule BlockchainAppWeb.ProjectsController do
   defp normalize_optional_string(value) when is_integer(value), do: Integer.to_string(value)
   defp normalize_optional_string(_), do: nil
 
+  # Non-admin callers may only touch projects owned by their own verified
+  # wallet; admins (full mask) may manage any project.
+  defp authorize_project_access(conn, %Project{wallet_address: owner}) do
+    case WalletSession.wallet_address(conn) do
+      nil ->
+        :wallet_required
+
+      caller ->
+        if Permissions.admin?(Admin.permissions_for(caller)) or
+             Address.equal?(caller, owner) do
+          :ok
+        else
+          :wallet_not_authorized
+        end
+    end
+  end
+
+  # Non-admin callers may only create projects for their own verified wallet;
+  # admins (full mask) may create for any wallet.
+  defp authorize_project_wallet(conn, wallet_address) do
+    caller = WalletSession.wallet_address(conn)
+
+    cond do
+      is_nil(caller) ->
+        :wallet_required
+
+      Permissions.admin?(Admin.permissions_for(caller)) ->
+        :ok
+
+      Address.equal?(caller, wallet_address) ->
+        :ok
+
+      true ->
+        :wallet_not_authorized
+    end
+  end
+
   defp render_create_error(conn, {:error, reason}), do: render_create_error(conn, reason)
+
+  defp render_create_error(conn, :wallet_required) do
+    conn
+    |> put_status(401)
+    |> json(%{status: "error", error: "wallet_required"})
+  end
+
+  defp render_create_error(conn, :wallet_not_authorized) do
+    conn
+    |> put_status(403)
+    |> json(%{status: "error", error: "wallet_not_authorized"})
+  end
 
   defp render_create_error(conn, :invalid_network_id) do
     conn

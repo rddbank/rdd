@@ -2,9 +2,9 @@ defmodule BlockchainApp.Currencies.Currency do
   use Ecto.Schema
   import Ecto.Changeset
 
-  @primary_key {:symbol, :string, autogenerate: false}
   @derive {Jason.Encoder,
            only: [
+             :id,
              :symbol,
              :name,
              :decimals,
@@ -14,6 +14,7 @@ defmodule BlockchainApp.Currencies.Currency do
              :icon
            ]}
   schema "currencies" do
+    field :symbol, :string
     field :name, :string
     field :decimals, :integer
     field :contract_address, :string
@@ -34,5 +35,6 @@ defmodule BlockchainApp.Currencies.Currency do
     |> validate_required([:symbol, :name, :decimals])
     |> validate_number(:decimals, greater_than_or_equal_to: 0, less_than_or_equal_to: 30)
     |> foreign_key_constraint(:network_id)
+    |> unique_constraint([:symbol, :network_id])
   end
 end

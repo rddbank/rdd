@@ -6,7 +6,7 @@ defmodule BlockchainApp.Networks.Network do
 
   schema "networks" do
     field :name, :string
-    field :testnet, :boolean
+    field :testnet, :boolean, default: false
     field :icon, :string
   end
 
@@ -15,6 +15,6 @@ defmodule BlockchainApp.Networks.Network do
     |> cast(attrs, [:name, :testnet, :icon])
     |> validate_required([:name])
     |> validate_length(:name, max: 100)
-    |> unique_constraint(:name)
+    |> unique_constraint([:name, :testnet])
   end
 end

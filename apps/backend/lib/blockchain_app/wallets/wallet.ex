@@ -8,11 +8,12 @@ defmodule BlockchainApp.Wallets.Wallet do
   schema "wallet" do
     field :address, :string
     field :user_id, :integer
+    belongs_to :network, BlockchainApp.Networks.Network
   end
 
   def changeset(wallet, attrs) do
     wallet
-    |> cast(attrs, [:address, :user_id])
+    |> cast(attrs, [:address, :user_id, :network_id])
     |> validate_required([:address])
     |> validate_length(:address, max: 200)
     |> validate_supported_address()

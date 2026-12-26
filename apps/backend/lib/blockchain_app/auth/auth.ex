@@ -25,7 +25,13 @@ defmodule BlockchainApp.Auth do
   """
   def generate_proof_payload do
     payload = :crypto.strong_rand_bytes(@proof_payload_bytes) |> Base.encode16(case: :lower)
-    expires_at = DateTime.add(DateTime.utc_now() |> DateTime.truncate(:second), @proof_payload_ttl_seconds, :second)
+
+    expires_at =
+      DateTime.add(
+        DateTime.utc_now() |> DateTime.truncate(:second),
+        @proof_payload_ttl_seconds,
+        :second
+      )
 
     %TonProofChallenge{payload: payload, expires_at: expires_at}
     |> TonProofChallenge.changeset(%{})

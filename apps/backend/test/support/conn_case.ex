@@ -28,6 +28,20 @@ defmodule BlockchainApp.ConnCase do
       import BlockchainApp.Fixtures
 
       alias BlockchainApp.Repo
+
+      @doc """
+      Returns a conn authenticated as `address`: a signed wallet session token
+      in `Authorization: Bearer` plus the legacy `x-wallet-address` header.
+      """
+      def with_wallet(conn, address) do
+        token = BlockchainApp.Auth.WalletSession.sign(address)
+
+        conn
+        |> Plug.Conn.delete_req_header("authorization")
+        |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
+        |> Plug.Conn.delete_req_header("x-wallet-address")
+        |> Plug.Conn.put_req_header("x-wallet-address", address)
+      end
     end
   end
 
@@ -39,6 +53,10 @@ defmodule BlockchainApp.ConnCase do
     conn =
       Phoenix.ConnTest.build_conn()
       |> Plug.Conn.put_req_header("x-wallet-address", @admin_wallet)
+      |> Plug.Conn.put_req_header(
+        "authorization",
+        "Bearer " <> BlockchainApp.Auth.WalletSession.sign(@admin_wallet)
+      )
 
     {:ok, conn: conn}
   end

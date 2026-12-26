@@ -42,3 +42,6 @@ npm-debug.log
 
 # Runtime database override written from the admin dashboard (may contain credentials)
 /priv/db_settings.json
+
+# Runtime platform settings written from the admin dashboard
+/priv/platform_settings.json

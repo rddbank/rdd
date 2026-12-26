@@ -36,6 +36,15 @@ defmodule BlockchainAppWeb.AdminControllerTest do
       assert json_response(conn, 401)["error"] == "wallet_required"
     end
 
+    test "rejects a bare x-wallet-address header without a session token", _conn do
+      conn =
+        Phoenix.ConnTest.build_conn()
+        |> Plug.Conn.put_req_header("x-wallet-address", @admin_wallet)
+        |> get("/admin/users")
+
+      assert json_response(conn, 401)["error"] == "wallet_required"
+    end
+
     test "rejects a wallet without the required permission", %{conn: conn} do
       {:ok, _} =
         Admin.create_user(%{
@@ -44,11 +53,7 @@ defmodule BlockchainAppWeb.AdminControllerTest do
           is_active: true
         })
 
-      conn =
-        conn
-        |> Plug.Conn.delete_req_header("x-wallet-address")
-        |> Plug.Conn.put_req_header("x-wallet-address", "EQNoPerms")
-        |> get("/admin/users")
+      conn = with_wallet(conn, "EQNoPerms") |> get("/admin/users")
 
       assert json_response(conn, 403)["error"] == "forbidden"
     end
@@ -62,11 +67,7 @@ defmodule BlockchainAppWeb.AdminControllerTest do
           is_active: true
         })
 
-      conn =
-        conn
-        |> Plug.Conn.delete_req_header("x-wallet-address")
-        |> Plug.Conn.put_req_header("x-wallet-address", "EQUsersReader")
-        |> get("/admin/users")
+      conn = with_wallet(conn, "EQUsersReader") |> get("/admin/users")
 
       assert json_response(conn, 200)["status"] == "ok"
     end
@@ -87,7 +88,7 @@ defmodule BlockchainAppWeb.AdminControllerTest do
       conn =
         conn
         |> recycle()
-        |> Plug.Conn.put_req_header("x-wallet-address", @admin_wallet)
+        |> then(&with_wallet(&1, @admin_wallet))
         |> patch("/admin/users/#{id}", %{permissions: 7, is_active: false})
 
       assert %{"user" => %{"permissions" => 7, "is_active" => false}} = json_response(conn, 200)
@@ -95,8 +96,9 @@ defmodule BlockchainAppWeb.AdminControllerTest do
       conn =
         conn
         |> recycle()
-        |> Plug.Conn.put_req_header("x-wallet-address", @admin_wallet)
+        |> then(&with_wallet(&1, @admin_wallet))
         |> delete("/admin/users/#{id}")
+
       assert json_response(conn, 200)["message"] == "user_deleted"
     end
 
@@ -106,8 +108,9 @@ defmodule BlockchainAppWeb.AdminControllerTest do
       conn =
         conn
         |> recycle()
-        |> Plug.Conn.put_req_header("x-wallet-address", @admin_wallet)
+        |> then(&with_wallet(&1, @admin_wallet))
         |> post("/admin/users", %{wallet_address: "EQDup"})
+
       assert json_response(conn, 422)["error"] == "validation_error"
     end
   end

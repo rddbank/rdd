@@ -5,14 +5,12 @@ defmodule BlockchainAppWeb.AdminController do
   alias BlockchainApp.Admin.AdminUser
   alias BlockchainApp.Admin.Database
   alias BlockchainApp.Admin.Permissions
+  alias BlockchainApp.Admin.Platform
+  alias BlockchainApp.Auth.WalletSession
 
   # GET /admin/me - permissions mask and catalog for the calling wallet
   def me(conn, _params) do
-    wallet =
-      case Plug.Conn.get_req_header(conn, "x-wallet-address") do
-        [header | _] -> header
-        _ -> nil
-      end
+    wallet = WalletSession.wallet_address(conn)
 
     Admin.bootstrap_admin(wallet)
 
@@ -50,7 +48,11 @@ defmodule BlockchainAppWeb.AdminController do
       {:error, changeset} ->
         conn
         |> put_status(422)
-        |> json(%{status: "error", error: "validation_error", errors: translate_errors(changeset)})
+        |> json(%{
+          status: "error",
+          error: "validation_error",
+          errors: translate_errors(changeset)
+        })
     end
   end
 
@@ -67,7 +69,11 @@ defmodule BlockchainAppWeb.AdminController do
       {:error, changeset} ->
         conn
         |> put_status(422)
-        |> json(%{status: "error", error: "validation_error", errors: translate_errors(changeset)})
+        |> json(%{
+          status: "error",
+          error: "validation_error",
+          errors: translate_errors(changeset)
+        })
     end
   end
 
@@ -81,7 +87,11 @@ defmodule BlockchainAppWeb.AdminController do
         {:error, changeset} ->
           conn
           |> put_status(422)
-          |> json(%{status: "error", error: "deletion_failed", errors: translate_errors(changeset)})
+          |> json(%{
+            status: "error",
+            error: "deletion_failed",
+            errors: translate_errors(changeset)
+          })
       end
     else
       {:error, :not_found} ->
@@ -105,7 +115,35 @@ defmodule BlockchainAppWeb.AdminController do
       {:error, reason} ->
         conn
         |> put_status(422)
-        |> json(%{status: "error", error: "database_update_failed", reason: format_reason(reason)})
+        |> json(%{
+          status: "error",
+          error: "database_update_failed",
+          reason: format_reason(reason)
+        })
+    end
+  end
+
+  # GET /admin/settings/platform
+  def show_platform(conn, _params) do
+    json(conn, %{status: "ok", platform: Platform.current_settings()})
+  end
+
+  # PUT /admin/settings/platform
+  def update_platform(conn, params) do
+    attrs = Map.get(params, "platform", params)
+
+    case Platform.update_settings(attrs) do
+      {:ok, settings} ->
+        json(conn, %{status: "ok", platform: settings})
+
+      {:error, reason} ->
+        conn
+        |> put_status(422)
+        |> json(%{
+          status: "error",
+          error: "platform_update_failed",
+          reason: format_reason(reason)
+        })
     end
   end
 
@@ -147,7 +185,10 @@ defmodule BlockchainAppWeb.AdminController do
   defp format_reason({:missing_fields, fields}), do: "missing_fields: #{Enum.join(fields, ", ")}"
   defp format_reason({:connection_failed, msg}), do: "connection_failed: #{msg}"
   defp format_reason({:persist_failed, reason}), do: "persist_failed: #{inspect(reason)}"
-  defp format_reason({:repo_restart_failed, reason}), do: "repo_restart_failed: #{inspect(reason)}"
+
+  defp format_reason({:repo_restart_failed, reason}),
+    do: "repo_restart_failed: #{inspect(reason)}"
+
   defp format_reason({:migration_failed, msg}), do: "migration_failed: #{msg}"
   defp format_reason(:invalid_number), do: "invalid_number"
   defp format_reason(other), do: inspect(other)

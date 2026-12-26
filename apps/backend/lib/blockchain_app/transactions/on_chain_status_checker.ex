@@ -3,6 +3,8 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
 
   require Logger
 
+  import Ecto.Query, only: [from: 2]
+
   alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Networks.Network
   alias BlockchainApp.Repo
@@ -32,7 +34,7 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
 
     result =
       try do
-        with {:ok, currency} <- fetch_currency(tx.currency_symbol),
+        with {:ok, currency} <- fetch_currency(tx.currency_symbol, tx.network_id),
              {:ok, network} <- fetch_network(tx.network_id || currency.network_id),
              :ok <- validate_currency_network(tx, currency) do
           Logger.info(
@@ -262,6 +264,15 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
   end
 
   defp send_callback(%BlockchainTransaction{} = tx) do
+    unless BlockchainApp.URLGuard.public_url?(tx.callback_url) do
+      Logger.warning("Callback to #{tx.callback_url} skipped: not a public URL")
+      :ok
+    else
+      do_send_callback(tx)
+    end
+  end
+
+  defp do_send_callback(%BlockchainTransaction{} = tx) do
     # build payload similar to TransactionController.send_callback/1
     payload = %{
       id: tx.id,
@@ -394,7 +405,9 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
           actions
           |> Enum.filter(fn action -> action["type"] == "TonTransfer" end)
           |> Enum.map(fn action ->
-            base_transactions = get_in(event, ["base_transactions"]) || []
+            base_transactions =
+              get_in(action, ["base_transactions"]) ||
+                get_in(event, ["base_transactions"]) || []
 
             %{
               "account" => get_in(event, ["account"]),
@@ -531,10 +544,25 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
   defp to_unix_fallback(%{created_at: %DateTime{} = dt}), do: DateTime.to_unix(dt)
   defp to_unix_fallback(_), do: System.system_time(:second)
 
-  defp fetch_currency(symbol) do
-    case Repo.get(Currency, symbol) do
+  defp fetch_currency(symbol, network_id) do
+    currency =
+      if is_integer(network_id) do
+        Repo.get_by(Currency, symbol: symbol, network_id: network_id) ||
+          currency_by_symbol(symbol)
+      else
+        currency_by_symbol(symbol)
+      end
+
+    case currency do
       %Currency{} = currency -> {:ok, currency}
       nil -> {:error, {:unknown_currency, symbol}}
+    end
+  end
+
+  defp currency_by_symbol(symbol) do
+    case Repo.all(from(c in Currency, where: c.symbol == ^symbol)) do
+      [currency] -> currency
+      _ -> nil
     end
   end
 

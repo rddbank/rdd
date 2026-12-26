@@ -40,8 +40,8 @@ defmodule BlockchainApp.Fixtures do
   def insert_network(attrs \\ %{}) do
     attrs = merge_attrs(%{name: "TON", testnet: true}, attrs)
 
-    # Idempotent: network names are unique, reuse an existing row in the same test
-    case Repo.get_by(Network, name: attrs["name"]) do
+    # Idempotent: network names are unique per environment, reuse an existing row
+    case Repo.get_by(Network, name: attrs["name"], testnet: attrs["testnet"]) do
       %Network{} = network ->
         network
 
@@ -68,8 +68,8 @@ defmodule BlockchainApp.Fixtures do
 
     attrs = merge_attrs(defaults, attrs)
 
-    # Idempotent: currency symbol is the primary key
-    case Repo.get(Currency, attrs["symbol"]) do
+    # Idempotent: currencies are unique per symbol and network
+    case Repo.get_by(Currency, symbol: attrs["symbol"], network_id: network_id) do
       %Currency{} = currency ->
         currency
 

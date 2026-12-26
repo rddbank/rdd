@@ -1,9 +1,10 @@
 defmodule BlockchainApp.Mcp do
   @moduledoc """
-  Read-only MCP (Model Context Protocol) tool surface for admin AI clients.
+  MCP (Model Context Protocol) tool surface for admin AI clients.
 
   Tools are filtered and authorized through the same wallet bitmask permissions
-  used by the admin REST API. Every tool is read-only.
+  used by the admin REST API. Most tools are read-only; `create_payment`
+  creates a pending payment and requires the `transactions:create` permission.
   """
 
   import Ecto.Query
@@ -12,6 +13,7 @@ defmodule BlockchainApp.Mcp do
   alias BlockchainApp.Admin.Permissions
   alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Networks.Network
+  alias BlockchainApp.Payments
   alias BlockchainApp.Products.Product
   alias BlockchainApp.Projects.Project
   alias BlockchainApp.Repo
@@ -30,10 +32,12 @@ defmodule BlockchainApp.Mcp do
   def protocol_version, do: @protocol_version
   def server_info, do: @server_info
 
-  @doc "True when the permission mask grants at least one admin read permission."
+  @doc "True when the permission mask grants at least one admin permission."
   def authorized?(mask) when is_integer(mask) do
-    Enum.any?([:projects, :services, :products, :transactions, :settings, :users], fn resource ->
-      Permissions.has_permission?(mask, resource, :read)
+    Enum.any?(Permissions.resources(), fn resource ->
+      Enum.any?(Permissions.actions(), fn action ->
+        Permissions.has_permission?(mask, resource, action)
+      end)
     end)
   end
 
@@ -47,7 +51,7 @@ defmodule BlockchainApp.Mcp do
   end
 
   @doc """
-  Executes a read-only tool. Returns `{:ok, result}` for MCP tool results
+  Executes a tool. Returns `{:ok, result}` for MCP tool results
   (including tool-level errors with `isError: true`) or `{:error, reason}` for
   protocol-level failures.
   """
@@ -99,8 +103,8 @@ defmodule BlockchainApp.Mcp do
       description: tool.description,
       inputSchema: tool.input_schema,
       annotations: %{
-        readOnlyHint: true,
-        destructiveHint: false,
+        readOnlyHint: Map.get(tool, :read_only, true),
+        destructiveHint: Map.get(tool, :destructive, false),
         openWorldHint: false
       }
     }
@@ -464,6 +468,31 @@ defmodule BlockchainApp.Mcp do
   end
 
   # ------------------------------------------------------------------
+  # Payment creation
+  # ------------------------------------------------------------------
+
+  defp apply_tool("create_payment", args, _ctx) do
+    required = ["project_uid", "amount", "currency"]
+    missing = Enum.filter(required, &(args[&1] in [nil, ""]))
+
+    if missing != [] do
+      {:error, %{error: "missing_fields", missing: missing}}
+    else
+      case Payments.create_payment(args) do
+        {:ok, %{transaction: tx, frontend_link: frontend_link}} ->
+          {:ok,
+           %{
+             transaction: serialize_transaction(tx, %{}),
+             frontend_link: frontend_link
+           }}
+
+        {:error, reason} ->
+          {:error, %{error: "payment_create_failed", detail: inspect(reason)}}
+      end
+    end
+  end
+
+  # ------------------------------------------------------------------
   # Transactions query
   # ------------------------------------------------------------------
 
@@ -572,7 +601,7 @@ defmodule BlockchainApp.Mcp do
       on: t.product_id == pr.id,
       left_join: c in Currency,
       as: :currency,
-      on: t.currency_symbol == c.symbol
+      on: t.currency_symbol == c.symbol and t.network_id == c.network_id
     )
   end
 
@@ -623,7 +652,7 @@ defmodule BlockchainApp.Mcp do
       on: s.network_id == n.id,
       left_join: c in Currency,
       as: :currency,
-      on: s.currency_symbol == c.symbol
+      on: s.currency_symbol == c.symbol and s.network_id == c.network_id
     )
   end
 
@@ -671,7 +700,7 @@ defmodule BlockchainApp.Mcp do
       on: p.network_id == n.id,
       left_join: c in Currency,
       as: :currency,
-      on: p.currency_symbol == c.symbol
+      on: p.currency_symbol == c.symbol and p.network_id == c.network_id
     )
   end
 
@@ -1452,6 +1481,30 @@ defmodule BlockchainApp.Mcp do
             limit: %{type: "integer", minimum: 1, maximum: 100},
             offset: %{type: "integer", minimum: 0}
           },
+          additionalProperties: false
+        }
+      },
+      %{
+        name: "create_payment",
+        permission: {:transactions, :create},
+        read_only: false,
+        description:
+          "Creates a pending payment (blockchain transaction) for a project. Requires project_uid, amount and currency; optional success_url, failed_url, callback_url, title, language, tx_hash and comment. URLs fall back to the project merchant_url when omitted.",
+        input_schema: %{
+          type: "object",
+          properties: %{
+            project_uid: %{type: "string"},
+            amount: %{type: ["string", "number"]},
+            currency: %{type: "string", description: "Currency symbol, e.g. USDT"},
+            success_url: %{type: "string"},
+            failed_url: %{type: "string"},
+            callback_url: %{type: "string"},
+            title: %{type: "string"},
+            language: %{type: "string"},
+            tx_hash: %{type: "string"},
+            comment: %{type: "string"}
+          },
+          required: ["project_uid", "amount", "currency"],
           additionalProperties: false
         }
       }

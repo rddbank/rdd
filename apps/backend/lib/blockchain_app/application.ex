@@ -5,9 +5,19 @@ defmodule BlockchainApp.Application do
 
   use Application
 
+  require Logger
+
   @impl true
   def start(_type, _args) do
     :persistent_term.put({__MODULE__, :monotonic_start}, System.monotonic_time())
+
+    if Application.get_env(:blockchain_app, :admin_wallets, []) == [] do
+      Logger.warning(
+        "ADMIN_WALLETS is not configured: the first wallet to pass ton_proof " <>
+          "verification becomes the bootstrap admin. Set ADMIN_WALLETS to " <>
+          "pin the initial admin explicitly."
+      )
+    end
 
     children = [
       BlockchainAppWeb.Telemetry,

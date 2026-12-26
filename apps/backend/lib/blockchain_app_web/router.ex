@@ -8,16 +8,7 @@ defmodule BlockchainAppWeb.Router do
       Logger.info("Global OPTIONS handler: #{conn.request_path}")
 
       conn
-      |> Plug.Conn.put_resp_header("access-control-allow-origin", "*")
-      |> Plug.Conn.put_resp_header(
-        "access-control-allow-methods",
-        "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-      )
-      |> Plug.Conn.put_resp_header(
-        "access-control-allow-headers",
-        "Content-Type, Accept, Authorization, x-wallet-address"
-      )
-      |> Plug.Conn.put_resp_header("access-control-max-age", "86400")
+      |> BlockchainAppWeb.CORS.put_headers()
       |> send_resp(200, "")
       |> halt()
     else
@@ -30,6 +21,21 @@ defmodule BlockchainAppWeb.Router do
     plug :log_request
     plug :accepts, ["json"]
     plug :set_cors_headers
+  end
+
+  # Rate-limited pipelines for public unauthenticated endpoints.
+  pipeline :rate_limited do
+    plug BlockchainAppWeb.Plugs.RateLimit,
+      bucket: :public,
+      limit: 120,
+      window_ms: 60_000
+  end
+
+  pipeline :rate_limited_strict do
+    plug BlockchainAppWeb.Plugs.RateLimit,
+      bucket: :public_write,
+      limit: 20,
+      window_ms: 60_000
   end
 
   # Permission pipelines: layered on top of :api via `pipe_through [:api, :perm_*]`.
@@ -121,17 +127,7 @@ defmodule BlockchainAppWeb.Router do
   defp set_cors_headers(conn, _opts) do
     Logger.info("set_cors_headers called for: #{conn.method} #{conn.request_path}")
 
-    conn
-    |> Plug.Conn.put_resp_header("access-control-allow-origin", "*")
-    |> Plug.Conn.put_resp_header(
-      "access-control-allow-methods",
-      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-    )
-    |> Plug.Conn.put_resp_header(
-      "access-control-allow-headers",
-      "Content-Type, Accept, Authorization, x-wallet-address"
-    )
-    |> Plug.Conn.put_resp_header("access-control-max-age", "86400")
+    BlockchainAppWeb.CORS.put_headers(conn)
   end
 
   api_prefix = Application.compile_env(:blockchain_app, :api_prefix, "")
@@ -140,27 +136,19 @@ defmodule BlockchainAppWeb.Router do
   scope scope_path do
     pipe_through :api
 
-    # TON Connect ton_proof authentication endpoints
-    post "/ton-proof/payload", BlockchainAppWeb.TonProofController, :payload
-    post "/ton-proof/verify", BlockchainAppWeb.TonProofController, :verify
-
     # Transaction endpoints (public merchant API)
     get "/transaction/:id/status", BlockchainAppWeb.TransactionController, :status
-    post "/transaction", BlockchainAppWeb.TransactionController, :create
-    post "/transaction/no_signature", BlockchainAppWeb.TransactionController, :create_no_signature
-    post "/transaction/donation", BlockchainAppWeb.TransactionController, :create_donation
     get "/transaction/:id/comments", BlockchainAppWeb.TransactionController, :get_comments
     get "/transaction/:id/redirect", BlockchainAppWeb.TransactionController, :redirect_to_status
     get "/transaction/:id/info", BlockchainAppWeb.TransactionController, :info
     get "/widgets", BlockchainAppWeb.TransactionController, :widget_redirect
-    post "/transaction/:id/callback", BlockchainAppWeb.TransactionController, :send_callback
-    post "/transactions/callbacks", BlockchainAppWeb.TransactionController, :send_callbacks
 
     # Health check
     get "/health", BlockchainAppWeb.HealthController, :index
 
     # Reference data (needed by public forms/widgets)
     get "/networks", BlockchainAppWeb.ProjectsController, :list_networks
+    get "/swaps", BlockchainAppWeb.RoutingController, :catalog
 
     get "/networks/:network_id/currencies",
         BlockchainAppWeb.ProjectsController,
@@ -198,12 +186,15 @@ defmodule BlockchainAppWeb.Router do
     scope "/admin/settings" do
       pipe_through :perm_settings_read
       get "/database", BlockchainAppWeb.AdminController, :show_database
+      get "/platform", BlockchainAppWeb.AdminController, :show_platform
     end
 
     scope "/admin/settings" do
       pipe_through :perm_settings_update
       put "/database", BlockchainAppWeb.AdminController, :update_database
       patch "/database", BlockchainAppWeb.AdminController, :update_database
+      put "/platform", BlockchainAppWeb.AdminController, :update_platform
+      patch "/platform", BlockchainAppWeb.AdminController, :update_platform
     end
 
     scope "/admin/widgets" do
@@ -228,12 +219,36 @@ defmodule BlockchainAppWeb.Router do
     end
   end
 
+  # Auth endpoints: rate-limited but not write-strict (login attempts).
+  scope scope_path do
+    pipe_through [:api, :rate_limited]
+
+    post "/ton-proof/payload", BlockchainAppWeb.TonProofController, :payload
+    post "/ton-proof/verify", BlockchainAppWeb.TonProofController, :verify
+    post "/wallet-session", BlockchainAppWeb.WalletSessionController, :create
+    post "/wallet-session/logout", BlockchainAppWeb.WalletSessionController, :logout
+  end
+
+  # Public transaction writes: strict rate limit (creation + callbacks).
+  scope scope_path do
+    pipe_through [:api, :rate_limited_strict]
+
+    post "/transaction", BlockchainAppWeb.TransactionController, :create
+    post "/transaction/no_signature", BlockchainAppWeb.TransactionController, :create_no_signature
+    post "/transaction/donation", BlockchainAppWeb.TransactionController, :create_donation
+    post "/transaction/:id/select", BlockchainAppWeb.TransactionController, :select
+    post "/transaction/:id/callback", BlockchainAppWeb.TransactionController, :send_callback
+    post "/transactions/callbacks", BlockchainAppWeb.TransactionController, :send_callbacks
+  end
+
   # Dashboard read endpoints
   scope scope_path do
     pipe_through [:api, :perm_projects_read]
 
     get "/projects/wallet/:address", BlockchainAppWeb.ProjectsController, :by_wallet
     get "/projects/:project_uid/stats", BlockchainAppWeb.ProjectsController, :stats
+    get "/projects/:project_uid/routing", BlockchainAppWeb.RoutingController, :show
+    post "/swap/quote", BlockchainAppWeb.RoutingController, :quote
   end
 
   scope scope_path do
@@ -255,11 +270,24 @@ defmodule BlockchainAppWeb.Router do
     patch "/projects/:project_uid", BlockchainAppWeb.ProjectsController, :update
     put "/projects/:project_uid/settings", BlockchainAppWeb.ProjectsController, :update_settings
     patch "/projects/:project_uid/settings", BlockchainAppWeb.ProjectsController, :update_settings
+    put "/projects/:project_uid/routing", BlockchainAppWeb.RoutingController, :update
+    patch "/projects/:project_uid/routing", BlockchainAppWeb.RoutingController, :update
   end
 
   scope scope_path do
     pipe_through [:api, :perm_projects_delete]
     delete "/projects/:project_uid", BlockchainAppWeb.ProjectsController, :delete
+  end
+
+  # Wallet endpoints (dashboard recipient wallets)
+  scope scope_path do
+    pipe_through [:api, :perm_projects_read]
+    get "/wallets", BlockchainAppWeb.WalletsController, :index
+  end
+
+  scope scope_path do
+    pipe_through [:api, :perm_projects_create]
+    post "/wallets", BlockchainAppWeb.WalletsController, :create
   end
 
   # Service endpoints (dev mode only)

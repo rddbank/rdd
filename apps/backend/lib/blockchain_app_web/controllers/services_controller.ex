@@ -31,7 +31,7 @@ defmodule BlockchainAppWeb.ServicesController do
     else
       with {:ok, network_id} <- parse_network_id(params["network_id"]),
            {:ok, _network} <- fetch_network(network_id),
-           {:ok, currency} <- fetch_active_currency(params["currency_symbol"]),
+           {:ok, currency} <- fetch_active_currency(params["currency_symbol"], network_id),
            :ok <- validate_currency_network(currency, network_id),
            {:ok, project_id} <- parse_project_id(params["project_id"]),
            {:ok, _project} <- fetch_project(project_id),
@@ -437,7 +437,13 @@ defmodule BlockchainAppWeb.ServicesController do
 
     with {:ok, network_id} <- resolve_target_network_id(service, params, network_requested?),
          {:ok, currency} <-
-           resolve_target_currency(service, params, network_requested?, currency_requested?),
+           resolve_target_currency(
+             service,
+             params,
+             network_id,
+             network_requested?,
+             currency_requested?
+           ),
          :ok <-
            validate_requested_currency_network(
              network_id,
@@ -500,13 +506,13 @@ defmodule BlockchainAppWeb.ServicesController do
   defp resolve_target_network_id(%Service{} = service, _params, false),
     do: {:ok, service.network_id}
 
-  defp resolve_target_currency(_service, params, _network_requested?, true),
-    do: fetch_active_currency(params["currency_symbol"])
+  defp resolve_target_currency(_service, params, network_id, _network_requested?, true),
+    do: fetch_active_currency(params["currency_symbol"], network_id)
 
-  defp resolve_target_currency(%Service{} = service, _params, true, false),
-    do: fetch_currency(service.currency_symbol)
+  defp resolve_target_currency(%Service{} = service, _params, network_id, true, false),
+    do: fetch_currency(service.currency_symbol, network_id)
 
-  defp resolve_target_currency(_service, _params, false, false), do: {:ok, nil}
+  defp resolve_target_currency(_service, _params, _network_id, false, false), do: {:ok, nil}
 
   defp validate_requested_currency_network(_network_id, nil, false, false), do: :ok
 
@@ -546,10 +552,10 @@ defmodule BlockchainAppWeb.ServicesController do
     end
   end
 
-  defp fetch_active_currency(symbol_raw) do
+  defp fetch_active_currency(symbol_raw, network_id) do
     symbol = normalize_optional_string(symbol_raw)
 
-    case symbol && Repo.get(Currency, symbol) do
+    case symbol && find_currency(symbol, network_id) do
       nil ->
         {:error, {:unknown_currency, symbol_raw}}
 
@@ -561,12 +567,26 @@ defmodule BlockchainAppWeb.ServicesController do
     end
   end
 
-  defp fetch_currency(symbol_raw) do
+  defp fetch_currency(symbol_raw, network_id) do
     symbol = normalize_optional_string(symbol_raw)
 
-    case symbol && Repo.get(Currency, symbol) do
+    case symbol && find_currency(symbol, network_id) do
       nil -> {:error, {:unknown_currency, symbol_raw}}
       %Currency{} = currency -> {:ok, currency}
+    end
+  end
+
+  # Prefer the currency pinned to the target network; fall back to a
+  # symbol-only match so callers can still report currency_network_mismatch.
+  defp find_currency(symbol, network_id) do
+    Repo.get_by(Currency, symbol: symbol, network_id: network_id) ||
+      currency_by_symbol(symbol)
+  end
+
+  defp currency_by_symbol(symbol) do
+    case Repo.all(from(c in Currency, where: c.symbol == ^symbol)) do
+      [currency] -> currency
+      _ -> nil
     end
   end
 

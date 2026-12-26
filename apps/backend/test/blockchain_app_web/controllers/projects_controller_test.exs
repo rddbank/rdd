@@ -1,6 +1,7 @@
 defmodule BlockchainAppWeb.ProjectsControllerTest do
   use BlockchainApp.ConnCase, async: true
 
+  alias BlockchainApp.Admin
   alias BlockchainApp.Wallets.Wallet
 
   setup do
@@ -72,6 +73,43 @@ defmodule BlockchainAppWeb.ProjectsControllerTest do
       assert body["error"] == "currency_network_mismatch"
     end
 
+    test "non-admin caller cannot create a project for another wallet",
+         %{conn: conn, network: n, currency: c} do
+      {:ok, _} =
+        Admin.create_user(%{
+          wallet_address: ton_address(),
+          permissions: Bitwise.bsl(1, 1),
+          is_active: true
+        })
+
+      conn =
+        conn
+        |> with_wallet(ton_address())
+        |> post(
+          ~p"/projects",
+          valid_project_params(n, c, %{"wallet_address" => other_ton_address()})
+        )
+
+      assert json_response(conn, 403)["error"] == "wallet_not_authorized"
+    end
+
+    test "non-admin caller can create a project for their own wallet",
+         %{conn: conn, network: n, currency: c} do
+      {:ok, _} =
+        Admin.create_user(%{
+          wallet_address: ton_address(),
+          permissions: Bitwise.bsl(1, 1),
+          is_active: true
+        })
+
+      conn =
+        conn
+        |> with_wallet(ton_address())
+        |> post(~p"/projects", valid_project_params(n, c))
+
+      assert json_response(conn, 201)["status"] == "ok"
+    end
+
     test "returns 422 for invalid project data", %{conn: conn, network: n, currency: c} do
       conn =
         post(
@@ -116,6 +154,40 @@ defmodule BlockchainAppWeb.ProjectsControllerTest do
     test "returns 400 for invalid network_id", %{conn: conn, project: project} do
       conn = patch(conn, ~p"/projects/#{project.project_uid}", %{"network_id" => "abc"})
       assert json_response(conn, 400)["error"] == "invalid_network_id"
+    end
+
+    test "non-admin caller cannot update another wallet's project",
+         %{conn: conn, project: project} do
+      {:ok, _} =
+        Admin.create_user(%{
+          wallet_address: other_ton_address(),
+          permissions: Bitwise.bsl(1, 2),
+          is_active: true
+        })
+
+      conn =
+        conn
+        |> with_wallet(other_ton_address())
+        |> patch(~p"/projects/#{project.project_uid}", %{"project_name" => "Hijack"})
+
+      assert json_response(conn, 403)["error"] == "wallet_not_authorized"
+    end
+
+    test "non-admin owner can update their own project",
+         %{conn: conn, project: project} do
+      {:ok, _} =
+        Admin.create_user(%{
+          wallet_address: ton_address(),
+          permissions: Bitwise.bsl(1, 2),
+          is_active: true
+        })
+
+      conn =
+        conn
+        |> with_wallet(ton_address())
+        |> patch(~p"/projects/#{project.project_uid}", %{"project_name" => "Mine"})
+
+      assert json_response(conn, 200)["project"]["project_name"] == "Mine"
     end
 
     test "deletes a project", %{conn: conn, project: project} do

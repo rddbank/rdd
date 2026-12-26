@@ -72,6 +72,130 @@ defmodule BlockchainAppWeb.TransactionControllerTest do
       assert body["tx"]["id"] == tx.id
       assert body["tx"]["network"] == "TON"
     end
+
+    test "returns only the invoiced currency without routing config", %{
+      conn: conn,
+      project: project
+    } do
+      tx = insert_transaction(project)
+      conn = get(conn, ~p"/transaction/#{tx.id}/info")
+      options = json_response(conn, 200)["options"]
+
+      assert [%{"symbol" => "TON", "is_current" => true}] = options
+    end
+
+    test "returns accepted routing currencies on the tx network", %{
+      conn: conn,
+      project: project
+    } do
+      network = Repo.get(BlockchainApp.Networks.Network, project.network_id)
+
+      gram =
+        insert_currency(%{
+          "symbol" => "GRAM",
+          "name" => "Gram",
+          "decimals" => 9,
+          "network" => network
+        })
+
+      project =
+        Repo.update!(
+          Ecto.Changeset.change(project, %{
+            routing_settings: %{
+              "accepted" => ["TON@#{network.id}", "GRAM@#{network.id}"]
+            }
+          })
+        )
+
+      assert gram.symbol == "GRAM"
+
+      tx = insert_transaction(project)
+      conn = get(conn, ~p"/transaction/#{tx.id}/info")
+      options = json_response(conn, 200)["options"]
+
+      assert [%{"symbol" => "TON", "is_current" => true}, %{"symbol" => "GRAM"}] =
+               options
+    end
+  end
+
+  describe "POST /transaction/:id/select" do
+    setup %{project: project} do
+      network = Repo.get(BlockchainApp.Networks.Network, project.network_id)
+
+      insert_currency(%{
+        "symbol" => "GRAM",
+        "name" => "Gram",
+        "decimals" => 9,
+        "network" => network
+      })
+
+      project =
+        Repo.update!(
+          Ecto.Changeset.change(project, %{
+            routing_settings: %{
+              "accepted" => ["TON@#{network.id}", "GRAM@#{network.id}"]
+            }
+          })
+        )
+
+      %{routed_project: project}
+    end
+
+    test "creates a transaction in the selected currency", %{
+      conn: conn,
+      routed_project: project
+    } do
+      tx = insert_transaction(project, %{"amount" => Decimal.new("10.5")})
+
+      conn =
+        post(conn, ~p"/transaction/#{tx.id}/select", %{
+          "currency" => "GRAM",
+          "rates" => %{"TON" => 3.0, "GRAM" => 1.5}
+        })
+
+      body = json_response(conn, 200)
+      assert body["status"] == "ok"
+      assert body["tx"]["currency_symbol"] == "GRAM"
+      assert Decimal.equal?(Decimal.new(body["tx"]["amount"]), Decimal.new("21"))
+      assert body["tx"]["id"] != tx.id
+      assert body["frontend_link"] =~ "/?id=#{body["tx"]["id"]}"
+    end
+
+    test "rejects a currency outside the accepted set", %{
+      conn: conn,
+      routed_project: project
+    } do
+      tx = insert_transaction(project)
+
+      conn =
+        post(conn, ~p"/transaction/#{tx.id}/select", %{
+          "currency" => "USDT",
+          "rates" => %{"TON" => 3.0, "USDT" => 1.0}
+        })
+
+      assert json_response(conn, 400)["error"] == "currency_not_allowed"
+    end
+
+    test "rejects missing rates", %{conn: conn, routed_project: project} do
+      tx = insert_transaction(project)
+
+      conn =
+        post(conn, ~p"/transaction/#{tx.id}/select", %{"currency" => "GRAM"})
+
+      assert json_response(conn, 400)["error"] == "missing_rates"
+    end
+
+    test "rejects a finalized transaction", %{conn: conn, routed_project: project} do
+      tx = insert_transaction(project, %{"status" => "confirmed"})
+
+      conn =
+        post(conn, ~p"/transaction/#{tx.id}/select", %{
+          "currency" => "GRAM",
+          "rates" => %{"TON" => 3.0, "GRAM" => 1.5}
+        })
+
+      assert json_response(conn, 400)["error"] == "transaction_not_pending"
+    end
   end
 
   describe "GET /transaction/:id/comments" do

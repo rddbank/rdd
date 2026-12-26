@@ -33,6 +33,9 @@ config :blockchain_app, api_prefix: ""
 # Enable dev routes in tests so service/product endpoints can be exercised
 config :blockchain_app, dev_routes: true
 
+# Test fixtures use unroutable loopback callback URLs on purpose.
+config :blockchain_app, :url_guard_allow_private, true
+
 # Test admin wallet: ConnCase sends it as x-wallet-address, granting full access
 config :blockchain_app, :admin_wallets, [
   "UQTestAdminWallet0000000000000000000000000000000000000000"

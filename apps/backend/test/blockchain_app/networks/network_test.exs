@@ -21,16 +21,23 @@ defmodule BlockchainApp.Networks.NetworkTest do
       assert %{name: _} = errors_on(changeset)
     end
 
-    test "unique constraint on name" do
-      insert_network(%{"name" => "TON"})
+    test "unique constraint on name and testnet" do
+      insert_network(%{"name" => "TON", "testnet" => true})
 
       changeset =
         %Network{}
-        |> Network.changeset(%{"name" => "TON"})
+        |> Network.changeset(%{"name" => "TON", "testnet" => true})
         |> Repo.insert()
         |> elem(1)
 
       assert %{name: ["has already been taken"]} = errors_on(changeset)
+    end
+
+    test "allows the same name on a different environment" do
+      insert_network(%{"name" => "TON", "testnet" => true})
+
+      changeset = Network.changeset(%Network{}, %{"name" => "TON", "testnet" => false})
+      assert changeset.valid?
     end
   end
 end

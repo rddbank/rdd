@@ -2,6 +2,7 @@ defmodule BlockchainAppWeb.TonProofControllerTest do
   use BlockchainApp.ConnCase, async: true
 
   alias BlockchainApp.Auth
+  alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.TonProofFixtures
 
   describe "POST /ton-proof/payload" do
@@ -13,7 +14,7 @@ defmodule BlockchainAppWeb.TonProofControllerTest do
       assert body["expires_at"]
     end
 
-    test "issues unique payloads", %{conn: conn} do
+    test "issues unique payloads" do
       {:ok, p1, _} = Auth.generate_proof_payload()
       {:ok, p2, _} = Auth.generate_proof_payload()
       refute p1 == p2
@@ -36,6 +37,18 @@ defmodule BlockchainAppWeb.TonProofControllerTest do
       assert body["authenticated"] == true
       assert body["address"] == TonProofFixtures.address()
       assert body["network"] == "-239"
+      assert is_binary(body["token"])
+    end
+
+    test "session token resolves to the verified address", %{conn: conn} do
+      {:ok, payload, _} = Auth.generate_proof_payload()
+      request = TonProofFixtures.signed_proof(payload: payload)
+
+      conn = post(conn, ~p"/ton-proof/verify", request)
+      body = json_response(conn, 200)
+
+      assert {:ok, raw_address} = WalletSession.verify(body["token"])
+      assert raw_address == body["address"]
     end
 
     test "rejects reuse of a consumed payload", %{conn: conn} do

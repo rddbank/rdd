@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # SQL Execution Script
-# Runs Ecto migrations first (replaces table.sql), then data.sql
+# Runs Ecto migrations (schema) then seeds demo data via priv/repo/seeds.exs
 # Database configuration from .env file
 
 set -e  # Exit on error
@@ -19,7 +19,11 @@ DB_HOST="${DATABASE_HOST:-localhost}"
 DB_PORT="${DATABASE_PORT:-5432}"
 DB_NAME="${DATABASE_NAME:-blockchain}"
 DB_USER="${DATABASE_USERNAME:-postgres}"
-DB_PASSWORD="${DATABASE_PASSWORD:-12345}"
+DB_PASSWORD="${DATABASE_PASSWORD:-}"
+if [ -z "$DB_PASSWORD" ]; then
+    echo "Error: DATABASE_PASSWORD is not set in .env"
+    exit 1
+fi
 
 # Export PostgreSQL password for psql to use
 export PGPASSWORD="$DB_PASSWORD"
@@ -81,7 +85,15 @@ fi
 echo ""
 
 # Step 2: seed data
-execute_sql_file "data.sql" 2 2
+echo -e "${YELLOW}[Step 2/2]${NC} Seeding demo data (mix run priv/repo/seeds.exs)"
+echo ""
+if mix run priv/repo/seeds.exs; then
+    echo -e "${GREEN}✓ Seeds applied successfully${NC}"
+else
+    echo -e "${RED}✗ Error running seeds${NC}"
+    exit 1
+fi
+echo ""
 
 # Summary
 echo -e "${BLUE}═══════════════════════════════════════════════════════════${NC}"

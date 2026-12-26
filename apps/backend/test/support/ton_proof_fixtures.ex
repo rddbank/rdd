@@ -28,14 +28,18 @@ defmodule BlockchainApp.TonProofFixtures do
   `:tamper` (:payload | :domain | :timestamp | :address | :state_init | :signature).
   """
   def signed_proof(opts \\ []) do
-    payload = Keyword.get(opts, :payload, Base.encode16(:crypto.strong_rand_bytes(32), case: :lower))
+    payload =
+      Keyword.get(opts, :payload, Base.encode16(:crypto.strong_rand_bytes(32), case: :lower))
+
     timestamp = Keyword.get(opts, :timestamp, System.system_time(:second))
+
     domain =
       Keyword.get(
         opts,
         :domain,
         Application.get_env(:blockchain_app, :ton_proof_domain, "localhost")
       )
+
     domain_value = domain_value(domain)
     network = Keyword.get(opts, :network, "-239")
 
@@ -49,7 +53,13 @@ defmodule BlockchainApp.TonProofFixtures do
 
     signature =
       proof
-      |> signature_input(timestamp, domain_value, payload, network, Keyword.get(opts, :signature_domain))
+      |> signature_input(
+        timestamp,
+        domain_value,
+        payload,
+        network,
+        Keyword.get(opts, :signature_domain)
+      )
       |> sign(Keyword.get(opts, :sign_key, seed()))
 
     proof = %{proof | "signature" => Base.encode64(signature)}
@@ -104,7 +114,7 @@ defmodule BlockchainApp.TonProofFixtures do
   end
 
   defp l2_prefix(global_id) do
-    :crypto.hash(:sha256, <<1907576545::32-signed-little, global_id::32-signed-little>>)
+    :crypto.hash(:sha256, <<1_907_576_545::32-signed-little, global_id::32-signed-little>>)
   end
 
   defp sign(data, private_key) do

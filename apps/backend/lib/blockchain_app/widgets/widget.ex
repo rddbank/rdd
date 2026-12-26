@@ -2,6 +2,8 @@ defmodule BlockchainApp.Widgets.Widget do
   use Ecto.Schema
   import Ecto.Changeset
 
+  import BlockchainApp.URLGuard, only: [validate_optional_absolute_url: 2]
+
   alias BlockchainApp.Projects.Project
 
   @types ~w(payment_link pay_button paywall subscription)
@@ -80,7 +82,7 @@ defmodule BlockchainApp.Widgets.Widget do
       :is_active
     ])
     |> normalize_blanks()
-    |> put_change(:widget_uid, Map.get(attrs, :widget_uid) || generate_widget_uid())
+    |> put_widget_uid(attrs)
     |> validate_required([:project_id, :type])
     |> validate_inclusion(:type, @types)
     |> validate_length(:widget_uid, max: 64)
@@ -102,6 +104,16 @@ defmodule BlockchainApp.Widgets.Widget do
     |> foreign_key_constraint(:project_id)
     |> foreign_key_constraint(:currency_symbol)
     |> unique_constraint(:widget_uid)
+  end
+
+  # widget_uid is assigned once on insert and must stay stable: payment links
+  # and embed snippets reference it, so updates never regenerate it.
+  defp put_widget_uid(changeset, _attrs) do
+    if is_nil(changeset.data.widget_uid) do
+      put_change(changeset, :widget_uid, generate_widget_uid())
+    else
+      changeset
+    end
   end
 
   @blank_fields ~w(title description currency_symbol billing_period success_url failed_url
@@ -146,20 +158,4 @@ defmodule BlockchainApp.Widgets.Widget do
       changeset
     end
   end
-
-  defp validate_optional_absolute_url(_field, value) when value in [nil, ""], do: []
-
-  defp validate_optional_absolute_url(field, value) when is_binary(value) do
-    case URI.new(String.trim(value)) do
-      {:ok, %URI{scheme: scheme, host: host}}
-      when scheme in ["http", "https"] and is_binary(host) and host != "" ->
-        []
-
-      _ ->
-        [{field, "must be a valid absolute http(s) URL"}]
-    end
-  end
-
-  defp validate_optional_absolute_url(field, _value),
-    do: [{field, "must be a valid absolute http(s) URL"}]
 end

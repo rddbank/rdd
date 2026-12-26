@@ -21,16 +21,7 @@ defmodule BlockchainAppWeb.Endpoint do
       Logger.info("Global OPTIONS handler in endpoint: #{conn.request_path}")
 
       conn
-      |> Plug.Conn.put_resp_header("access-control-allow-origin", "*")
-      |> Plug.Conn.put_resp_header(
-        "access-control-allow-methods",
-        "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-      )
-      |> Plug.Conn.put_resp_header(
-        "access-control-allow-headers",
-        "Content-Type, Accept, Authorization, x-wallet-address"
-      )
-      |> Plug.Conn.put_resp_header("access-control-max-age", "86400")
+      |> BlockchainAppWeb.CORS.put_headers()
       |> Plug.Conn.send_resp(200, "")
       |> Plug.Conn.halt()
     else
@@ -55,5 +46,6 @@ defmodule BlockchainAppWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug :fetch_cookies
   plug BlockchainAppWeb.Router
 end

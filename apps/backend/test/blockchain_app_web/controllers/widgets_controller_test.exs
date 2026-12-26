@@ -143,7 +143,7 @@ defmodule BlockchainAppWeb.WidgetsControllerTest do
     test "rejects requests without permission", _conn do
       conn =
         Phoenix.ConnTest.build_conn()
-        |> Plug.Conn.put_req_header("x-wallet-address", "EQNoPerms")
+        |> with_wallet("EQNoPerms")
         |> get("/admin/widgets")
 
       assert json_response(conn, 403)["error"] == "forbidden"

@@ -20,7 +20,9 @@ config :blockchain_app, BlockchainAppWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4000],
   code_reloader: true,
   debug_errors: true,
-  secret_key_base: "3SVs/dmwoWyK5GeGfQx4GJtGWXunD1en23mNEBc860RcAeUv6+RQ7NtduGykwSyv",
+  secret_key_base:
+    System.get_env("SECRET_KEY_BASE") ||
+      :crypto.strong_rand_bytes(64) |> Base.encode64(),
   watchers: []
 
 # ## SSL Support
@@ -51,6 +53,8 @@ config :blockchain_app, dev_routes: true
 
 # Use /api prefix in development
 config :blockchain_app, api_prefix: "/api"
+
+config :blockchain_app, :manual_wallet_auth, true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :console, format: "[$level] $message\n"

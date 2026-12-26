@@ -346,7 +346,17 @@ defmodule BlockchainApp.Auth.TonProof do
     with true <- is_binary(payload) and is_map(domain) and not is_nil(timestamp),
          {:ok, timestamp} <- parse_timestamp(timestamp),
          {:ok, length_bytes} <- domain_length(domain),
-         {:ok, data_to_verify} <- signed_data(proof, payload, domain, timestamp, workchain, address_hash, length_bytes, network) do
+         {:ok, data_to_verify} <-
+           signed_data(
+             proof,
+             payload,
+             domain,
+             timestamp,
+             workchain,
+             address_hash,
+             length_bytes,
+             network
+           ) do
       case :crypto.verify(:eddsa, :none, data_to_verify, signature, [public_key, :ed25519]) do
         true -> :ok
         false -> {:error, :invalid_signature}
@@ -363,7 +373,16 @@ defmodule BlockchainApp.Auth.TonProof do
   # message = utf8("ton-proof-item-v2/") ++ Address ++ AppDomain ++ Timestamp ++ Payload
   # digest   = sha256(0xffff ++ utf8("ton-connect") ++ sha256(message))
   # data     = domain_prefix <> digest   (prefix only for L2 networks)
-  defp signed_data(_proof, payload, domain, timestamp, workchain, address_hash, length_bytes, network) do
+  defp signed_data(
+         _proof,
+         payload,
+         domain,
+         timestamp,
+         workchain,
+         address_hash,
+         length_bytes,
+         network
+       ) do
     domain_value = Map.get(domain, "value") || Map.get(domain, :value)
 
     with true <- is_binary(domain_value),
@@ -397,7 +416,7 @@ defmodule BlockchainApp.Auth.TonProof do
     case Integer.parse(network) do
       {global_id, ""} ->
         prefix =
-          <<1907576545::32-signed-little, global_id::32-signed-little>>
+          <<1_907_576_545::32-signed-little, global_id::32-signed-little>>
           |> then(&:crypto.hash(:sha256, &1))
 
         {:ok, prefix}

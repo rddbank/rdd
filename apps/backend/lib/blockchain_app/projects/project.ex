@@ -2,6 +2,8 @@ defmodule BlockchainApp.Projects.Project do
   use Ecto.Schema
   import Ecto.Changeset
 
+  import BlockchainApp.URLGuard, only: [validate_optional_absolute_url: 2]
+
   alias BlockchainApp.Chains.Address
   alias BlockchainApp.Networks.Network
   alias BlockchainApp.Repo
@@ -66,6 +68,10 @@ defmodule BlockchainApp.Projects.Project do
 
     field :is_active, :boolean
 
+    # Per-project swap routing configuration: accepted/payout pair keys,
+    # payout wallets and disabled swap venues per network.
+    field :routing_settings, :map
+
     field :created_at, :utc_datetime_usec
     field :updated_at, :utc_datetime_usec
   end
@@ -85,7 +91,8 @@ defmodule BlockchainApp.Projects.Project do
       :goal,
       :current_amount,
       :secret_key,
-      :is_active
+      :is_active,
+      :routing_settings
     ])
     |> validate_required([
       :project_name,
@@ -146,22 +153,6 @@ defmodule BlockchainApp.Projects.Project do
         add_error(changeset, :secret_key, "must be at least 32 bytes")
     end
   end
-
-  defp validate_optional_absolute_url(_field, value) when value in [nil, ""], do: []
-
-  defp validate_optional_absolute_url(field, value) when is_binary(value) do
-    case URI.new(String.trim(value)) do
-      {:ok, %URI{scheme: scheme, host: host}}
-      when scheme in ["http", "https"] and is_binary(host) and host != "" ->
-        []
-
-      _ ->
-        [{field, "must be a valid absolute http(s) URL"}]
-    end
-  end
-
-  defp validate_optional_absolute_url(field, _value),
-    do: [{field, "must be a valid absolute http(s) URL"}]
 
   defp validate_amount_bounds(changeset) do
     min_amount = get_field(changeset, :min_amount)
