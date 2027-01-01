@@ -9,8 +9,40 @@ permissions:
   contents: read
 
 jobs:
-  javascript:
-    name: JavaScript apps
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      pay: ${{ steps.filter.outputs.pay }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/web/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+            pay:
+              - 'apps/pay/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'apps/backend/**'
+              - '.github/workflows/ci.yml'
+
+  web:
+    name: Web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -34,6 +66,22 @@ jobs:
           NEXT_PUBLIC_PAY_URL: https://example.com/pay
           NEXT_PUBLIC_USE_MOCKS: "0"
 
+  pay:
+    name: Pay
+    needs: changes
+    if: needs.changes.outputs.pay == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Lint pay
         run: npm run lint --workspace=pay
 
@@ -42,6 +90,8 @@ jobs:
 
   backend:
     name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
