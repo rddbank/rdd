@@ -12,15 +12,15 @@ const config = {
   favicon: 'img/favicon.ico',
 
   // Set the production url of your site here
-  url: 'https://your-username.github.io',
+  url: 'https://rddbank.github.io',
   // Set the /<baseUrl>/ pathname under which your site is served
   // For GitHub pages deployment, it is often '/<projectName>/'.
-  baseUrl: '/pay-platform/',
+  baseUrl: '/rdd/',
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
-  organizationName: 'your-username', // Usually your GitHub org/user name.
-  projectName: 'pay-platform', // Usually your repo name.
+  organizationName: 'rddbank', // Usually your GitHub org/user name.
+  projectName: 'rdd', // Usually your repo name.
 
   onBrokenLinks: 'warn',
   onBrokenMarkdownLinks: 'warn',
@@ -43,7 +43,7 @@ const config = {
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
           editUrl:
-            'https://github.com/your-username/pay-platform/tree/main/docs/',
+            'https://github.com/rddbank/rdd/tree/main/docs/',
         },
         blog: {
           showReadingTime: true,
@@ -54,7 +54,7 @@ const config = {
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
           editUrl:
-            'https://github.com/your-username/pay-platform/tree/main/docs/',
+            'https://github.com/rddbank/rdd/tree/main/docs/',
           // Useful options to enforce blogging best practices
           onInlineTags: 'warn',
           onInlineAuthors: 'warn',
@@ -85,7 +85,7 @@ const config = {
         },
         {to: '/blog', label: 'Blog', position: 'left'},
         {
-          href: 'https://github.com/your-username/pay-platform',
+          href: 'https://github.com/rddbank/rdd',
           label: 'GitHub',
           position: 'right',
         },
@@ -112,7 +112,7 @@ const config = {
           items: [
             {
               label: 'GitHub',
-              href: 'https://github.com/your-username/pay-platform',
+              href: 'https://github.com/rddbank/rdd',
             },
           ],
         },
