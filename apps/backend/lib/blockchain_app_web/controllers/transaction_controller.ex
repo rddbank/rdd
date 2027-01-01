@@ -1,23 +1,24 @@
 defmodule BlockchainAppWeb.TransactionController do
   use BlockchainAppWeb, :controller
-  require Logger
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
+  alias BlockchainApp.Auth.TonProof
+  alias BlockchainApp.Auth.WalletSession
+  alias BlockchainApp.Chains.Address
+  alias BlockchainApp.Crypto.Signature
+  alias BlockchainApp.Currencies.Currency
+  alias BlockchainApp.Networks.Network
   alias BlockchainApp.Payments
+  alias BlockchainApp.Projects.Project
   alias BlockchainApp.Repo
+  alias BlockchainApp.TransactionComments.TransactionComment
   alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
   alias BlockchainApp.Transactions.OnchainStatusChecker
-  alias BlockchainApp.Projects.Project
-  alias BlockchainApp.TransactionComments.TransactionComment
-  alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Wallets.Wallet
-  alias BlockchainApp.Crypto.Signature
-  alias BlockchainApp.Chains.Address
-  alias BlockchainApp.Networks.Network
-  alias BlockchainApp.Auth.TonProof
-  alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.Widgets.Widget
   alias BlockchainAppWeb.TransactionEvents
 
@@ -32,7 +33,7 @@ defmodule BlockchainAppWeb.TransactionController do
       %BlockchainTransaction{} = tx ->
         if is_binary(tx.callback_url) and tx.callback_url != "" do
           Transactions.log_event(id, "info", "callback send requested")
-          Task.start(fn -> send_callback(tx) end)
+          Task.start(fn -> deliver_callback(tx) end)
           json(conn, %{status: "ok", message: "callback_scheduled"})
         else
           conn
@@ -1186,10 +1187,7 @@ defmodule BlockchainAppWeb.TransactionController do
 
   defp verify_ton_proof(proof, wallet_address, %Project{} = project) do
     # Check if TON proof verification is disabled (for development)
-    unless Application.get_env(:blockchain_app, :ton_proof_enabled, true) do
-      Logger.info("TON proof verification is disabled (development mode)")
-      {:ok, nil}
-    else
+    if Application.get_env(:blockchain_app, :ton_proof_enabled, true) do
       with {:ok, proof_map} when is_map(proof_map) <- parse_ton_proof(proof),
            {:ok, owner_raw_address} <- owner_raw_address(wallet_address, project),
            :ok <- verify_proof_signer(proof_map, owner_raw_address),
@@ -1217,6 +1215,9 @@ defmodule BlockchainAppWeb.TransactionController do
         _ ->
           {:error, :invalid_ton_proof}
       end
+    else
+      Logger.info("TON proof verification is disabled (development mode)")
+      {:ok, nil}
     end
   end
 
@@ -1469,16 +1470,16 @@ defmodule BlockchainAppWeb.TransactionController do
     end
   end
 
-  defp send_callback(%BlockchainTransaction{} = tx) do
-    unless BlockchainApp.URLGuard.public_url?(tx.callback_url) do
+  defp deliver_callback(%BlockchainTransaction{} = tx) do
+    if BlockchainApp.URLGuard.public_url?(tx.callback_url) do
+      post_callback(tx)
+    else
       Logger.warning("Callback to #{tx.callback_url} skipped: not a public URL")
       :ok
-    else
-      do_send_callback(tx)
     end
   end
 
-  defp do_send_callback(%BlockchainTransaction{} = tx) do
+  defp post_callback(%BlockchainTransaction{} = tx) do
     callback_url = tx.callback_url
 
     payload = %{

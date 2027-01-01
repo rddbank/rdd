@@ -1,5 +1,9 @@
 # BlockchainApp
 
+Phoenix/Elixir backend for Red Diamond Pay. Code follows the
+[community Elixir Style Guide](https://github.com/christopheradams/elixir_style_guide);
+formatting is enforced by `mix format` (see `.formatter.exs`).
+
 To start your Phoenix server:
 
   * Run `mix setup` to install and setup dependencies

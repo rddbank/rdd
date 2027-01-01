@@ -3,13 +3,13 @@ defmodule BlockchainAppWeb.ProductsController do
 
   import Ecto.Query, only: [from: 2]
 
-  alias BlockchainApp.Repo
-  alias BlockchainApp.Products.Product
-  alias BlockchainApp.Networks.Network
   alias BlockchainApp.Currencies.Currency
-  alias BlockchainApp.Wallets.Wallet
-  alias BlockchainApp.Transactions.BlockchainTransaction
+  alias BlockchainApp.Networks.Network
+  alias BlockchainApp.Products.Product
   alias BlockchainApp.Projects.Project
+  alias BlockchainApp.Repo
+  alias BlockchainApp.Transactions.BlockchainTransaction
+  alias BlockchainApp.Wallets.Wallet
 
   # POST /products - Create a new product
   def create(conn, params) do

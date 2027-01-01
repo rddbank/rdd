@@ -2,9 +2,9 @@ defmodule BlockchainApp.Transactions.OnchainStatusCheckerTest do
   use BlockchainApp.DataCase, async: true
 
   alias BlockchainApp.Currencies.Currency
+  alias BlockchainApp.Repo
   alias BlockchainApp.Transactions.BlockchainTransaction
   alias BlockchainApp.Transactions.OnchainStatusChecker
-  alias BlockchainApp.Repo
 
   describe "check/1" do
     test "returns the transaction unchanged when status is not pending" do

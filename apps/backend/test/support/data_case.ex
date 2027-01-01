@@ -18,13 +18,13 @@ defmodule BlockchainApp.DataCase do
 
   using do
     quote do
-      alias BlockchainApp.Repo
-
       import Ecto
       import Ecto.Changeset
       import Ecto.Query
       import BlockchainApp.DataCase
       import BlockchainApp.Fixtures
+
+      alias BlockchainApp.Repo
     end
   end
 

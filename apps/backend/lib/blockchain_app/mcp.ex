@@ -1930,7 +1930,10 @@ defmodule BlockchainApp.Mcp do
             project_name: %{type: "string"},
             description: %{type: "string"},
             wallet_address: %{type: "string"},
-            currency_symbol: %{type: "string", description: "Currency symbol on the target network, e.g. USDT"},
+            currency_symbol: %{
+              type: "string",
+              description: "Currency symbol on the target network, e.g. USDT"
+            },
             network_id: %{type: "integer"},
             merchant_url: %{type: "string"},
             min_amount: %{type: ["string", "number"]},

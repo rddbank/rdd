@@ -63,7 +63,11 @@ defmodule BlockchainAppWeb.AIControllerTest do
 
     test "keeps the stored api key when the field is omitted", %{conn: conn} do
       put(conn, "/admin/settings/ai", %{
-        "ai" => %{"base_url" => "https://api.example.com/v1", "api_key" => "sk-keep", "model" => "m"}
+        "ai" => %{
+          "base_url" => "https://api.example.com/v1",
+          "api_key" => "sk-keep",
+          "model" => "m"
+        }
       })
 
       conn = put(conn, "/admin/settings/ai", %{"ai" => %{"model" => "m2"}})
@@ -127,7 +131,9 @@ defmodule BlockchainAppWeb.AIControllerTest do
       assert ai["temperature"] == 0.5
       assert ai["extra_headers"]["X-Test"] == "1"
 
-      conn = put(conn, "/admin/settings/ai", %{"ai" => %{"temperature" => "", "extra_headers" => %{}}})
+      conn =
+        put(conn, "/admin/settings/ai", %{"ai" => %{"temperature" => "", "extra_headers" => %{}}})
+
       ai = json_response(conn, 200)["ai"]
 
       assert ai["temperature"] == nil
@@ -138,8 +144,16 @@ defmodule BlockchainAppWeb.AIControllerTest do
       for ai <- [
             %{"base_url" => "https://a.com/v1", "model" => "m", "temperature" => 5},
             %{"base_url" => "https://a.com/v1", "model" => "m", "max_tokens" => 0},
-            %{"base_url" => "https://a.com/v1", "model" => "m", "extra_headers" => %{"bad header" => "x"}},
-            %{"base_url" => "https://a.com/v1", "model" => "m", "extra_headers" => %{"X-Bad" => "a\r\nb"}}
+            %{
+              "base_url" => "https://a.com/v1",
+              "model" => "m",
+              "extra_headers" => %{"bad header" => "x"}
+            },
+            %{
+              "base_url" => "https://a.com/v1",
+              "model" => "m",
+              "extra_headers" => %{"X-Bad" => "a\r\nb"}
+            }
           ] do
         conn = put(conn, "/admin/settings/ai", %{"ai" => ai})
         assert json_response(conn, 422)["error"] == "ai_update_failed"

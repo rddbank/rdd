@@ -96,6 +96,12 @@ Manual dump: `docker compose exec postgres-backup /backup.sh` or `docker compose
 - `apps/web/AGENTS.md` — dashboard rules and conventions
 - `apps/web/DESIGN.md` — design system (source of truth for UI)
 - `apps/backend/README.md` — backend
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to contribute
+
+## Code style
+
+- Elixir (`apps/backend`): [community Elixir Style Guide](https://github.com/christopheradams/elixir_style_guide), enforced with `mix format`.
+- JavaScript/JSX: Biome (`npm run lint`, `npm run format`).
 
 ## License
 

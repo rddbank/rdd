@@ -2,8 +2,10 @@ defmodule BlockchainAppWeb.Plugs.RequestLogger do
   @moduledoc """
   Plug to log all API requests with detailed information.
   """
-  require Logger
+
   import Plug.Conn
+
+  require Logger
 
   def init(opts), do: opts
 

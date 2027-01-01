@@ -78,17 +78,17 @@ defmodule BlockchainApp.Ton.TonClient do
 
     Logger.info("TON REST Request: #{full_url}")
 
-    case do_request(full_url, headers) do
+    case perform_request(full_url, headers) do
       {:error, {:http_error, 401, _}} ->
         Logger.warning("TON REST 401 with API key, retrying without Authorization")
-        do_request(full_url, [{"content-type", "application/json"}])
+        perform_request(full_url, [{"content-type", "application/json"}])
 
       other ->
         other
     end
   end
 
-  defp do_request(full_url, headers) do
+  defp perform_request(full_url, headers) do
     request = Finch.build(:get, full_url, headers)
 
     case Finch.request(request, BlockchainApp.Finch, receive_timeout: @receive_timeout) do

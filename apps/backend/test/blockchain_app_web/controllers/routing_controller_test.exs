@@ -1,8 +1,8 @@
 defmodule BlockchainAppWeb.RoutingControllerTest do
   use BlockchainApp.ConnCase, async: false
 
-  alias BlockchainApp.Repo
   alias BlockchainApp.Projects.Project
+  alias BlockchainApp.Repo
   alias BlockchainApp.Swaps
 
   setup do

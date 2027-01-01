@@ -4,7 +4,11 @@ defmodule BlockchainApp.Repo.Migrations.CreateTransactionLogEntries do
   def change do
     create table(:transaction_log_entries) do
       add :transaction_id,
-          references(:blockchain_transactions, column: :id, type: :string, on_delete: :delete_all),
+          references(:blockchain_transactions,
+            column: :id,
+            type: :string,
+            on_delete: :delete_all
+          ),
           null: false
 
       add :level, :string, null: false, size: 20

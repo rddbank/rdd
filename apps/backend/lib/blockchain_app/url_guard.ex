@@ -46,13 +46,13 @@ defmodule BlockchainApp.URLGuard do
     if allow_private?() do
       match?({:ok, _}, parse_http_url(value))
     else
-      do_public_url?(value)
+      resolvable_public_url?(value)
     end
   end
 
   def public_url?(_), do: false
 
-  defp do_public_url?(value) do
+  defp resolvable_public_url?(value) do
     with {:ok, uri} <- parse_http_url(value),
          true <- literal_host_safe?(uri.host),
          {:ok, addresses} <- resolve_host(uri.host),
@@ -62,8 +62,6 @@ defmodule BlockchainApp.URLGuard do
       _ -> false
     end
   end
-
-  def public_url?(_), do: false
 
   defp parse_http_url(value) do
     case URI.new(String.trim(value)) do
@@ -87,11 +85,11 @@ defmodule BlockchainApp.URLGuard do
     if allow_private?() do
       true
     else
-      do_literal_host_safe?(host)
+      allowed_literal_host?(host)
     end
   end
 
-  defp do_literal_host_safe?(host) do
+  defp allowed_literal_host?(host) do
     host = String.downcase(String.trim_trailing(host, "."))
 
     cond do

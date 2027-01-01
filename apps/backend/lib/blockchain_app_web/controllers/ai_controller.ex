@@ -1,9 +1,9 @@
 defmodule BlockchainAppWeb.AIController do
   use BlockchainAppWeb, :controller
 
+  alias BlockchainApp.AI.Chat
   alias BlockchainApp.Admin
   alias BlockchainApp.Admin.AI
-  alias BlockchainApp.AI.Chat
   alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.Mcp
 

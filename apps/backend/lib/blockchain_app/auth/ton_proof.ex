@@ -77,13 +77,13 @@ defmodule BlockchainApp.Auth.TonProof do
     if ton_proof_disabled?() do
       {:ok, address}
     else
-      do_verify(request, address, network, proof)
+      perform_verify(request, address, network, proof)
     end
   end
 
   def verify(_), do: {:error, :invalid_proof_format}
 
-  defp do_verify(request, address, network, proof) do
+  defp perform_verify(request, address, network, proof) do
     with :ok <- verify_network(network),
          {:ok, %{workchain: workchain, hash: address_hash}} <- parse_address(address),
          {:ok, state_init_cell, code_cell, data_cell} <- parse_state_init(proof),

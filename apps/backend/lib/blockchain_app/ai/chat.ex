@@ -55,8 +55,7 @@ defmodule BlockchainApp.AI.Chat do
 
       case request(:post, "/chat/completions", body) do
         {:ok, _resp} ->
-          {:ok,
-           %{model: settings.model, latency_ms: System.monotonic_time(:millisecond) - start}}
+          {:ok, %{model: settings.model, latency_ms: System.monotonic_time(:millisecond) - start}}
 
         {:error, reason} ->
           {:error, reason}
@@ -125,7 +124,7 @@ defmodule BlockchainApp.AI.Chat do
     else
       {next_messages, new_calls} =
         Enum.reduce(tool_calls, {messages ++ [tool_call_message(message)], []}, fn call,
-                                                                                       {msgs, calls} ->
+                                                                                   {msgs, calls} ->
           {result_content, is_error} = run_tool_call(call, ctx)
 
           tool_msg = %{
@@ -221,7 +220,8 @@ defmodule BlockchainApp.AI.Chat do
 
   defp normalize_messages(messages) do
     Enum.flat_map(messages, fn
-      %{"role" => role, "content" => content} when role in ["user", "assistant"] and is_binary(content) ->
+      %{"role" => role, "content" => content}
+      when role in ["user", "assistant"] and is_binary(content) ->
         [%{"role" => role, "content" => content}]
 
       %{role: role, content: content} when role in ["user", "assistant"] and is_binary(content) ->
@@ -266,7 +266,10 @@ defmodule BlockchainApp.AI.Chat do
         {:ok, resp_body}
 
       {:ok, %Finch.Response{status: status, body: resp_body}} ->
-        Logger.warning("AI request to #{url} failed: HTTP #{status} #{String.slice(to_string(resp_body), 0, 300)}")
+        Logger.warning(
+          "AI request to #{url} failed: HTTP #{status} #{String.slice(to_string(resp_body), 0, 300)}"
+        )
+
         {:error, {:http_error, status, provider_message(resp_body)}}
 
       {:error, reason} ->

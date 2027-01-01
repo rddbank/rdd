@@ -1,17 +1,17 @@
 defmodule BlockchainApp.Transactions.OnchainStatusChecker do
   @moduledoc false
 
-  require Logger
-
   import Ecto.Query, only: [from: 2]
+
+  require Logger
 
   alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Networks.Network
   alias BlockchainApp.Repo
+  alias BlockchainApp.Ton.Address
+  alias BlockchainApp.Ton.TonClient
   alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
-  alias BlockchainApp.Ton.TonClient
-  alias BlockchainApp.Ton.Address
   alias BlockchainAppWeb.TransactionEvents
 
   @nano Decimal.new(1_000_000_000)
@@ -57,6 +57,7 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
 
             :unsupported ->
               Logger.warning("Transaction #{tx.id}: unsupported network #{network.name}")
+
               Transactions.log_event(
                 tx.id,
                 "warn",
@@ -309,7 +310,7 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
             "Sending callback for confirmed transaction #{tx.id} to #{updated.callback_url}"
           )
 
-          Task.start(fn -> send_callback(updated) end)
+          Task.start(fn -> deliver_callback(updated) end)
         end
 
         {:ok, updated}
@@ -352,7 +353,7 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
             "Sending callback for failed transaction #{tx.id} to #{updated.callback_url}"
           )
 
-          Task.start(fn -> send_callback(updated) end)
+          Task.start(fn -> deliver_callback(updated) end)
         end
 
         {:ok, updated}
@@ -368,20 +369,20 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
     end
   end
 
-  defp send_callback(%BlockchainTransaction{} = tx) do
-    unless BlockchainApp.URLGuard.public_url?(tx.callback_url) do
+  defp deliver_callback(%BlockchainTransaction{} = tx) do
+    if BlockchainApp.URLGuard.public_url?(tx.callback_url) do
+      post_callback(tx)
+    else
       Logger.warning("Callback to #{tx.callback_url} skipped: not a public URL")
 
       Transactions.log_event(tx.id, "warn", "callback skipped: URL is not public")
 
       :ok
-    else
-      do_send_callback(tx)
     end
   end
 
-  defp do_send_callback(%BlockchainTransaction{} = tx) do
-    # build payload similar to TransactionController.send_callback/1
+  defp post_callback(%BlockchainTransaction{} = tx) do
+    # build payload similar to TransactionController.post_callback/1
     payload = %{
       id: tx.id,
       status: tx.status,

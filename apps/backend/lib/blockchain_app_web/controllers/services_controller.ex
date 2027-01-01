@@ -3,13 +3,13 @@ defmodule BlockchainAppWeb.ServicesController do
 
   import Ecto.Query, only: [from: 2]
 
+  alias BlockchainApp.Currencies.Currency
+  alias BlockchainApp.Networks.Network
+  alias BlockchainApp.Projects.Project
   alias BlockchainApp.Repo
   alias BlockchainApp.Services.Service
-  alias BlockchainApp.Networks.Network
-  alias BlockchainApp.Currencies.Currency
-  alias BlockchainApp.Wallets.Wallet
   alias BlockchainApp.Transactions.BlockchainTransaction
-  alias BlockchainApp.Projects.Project
+  alias BlockchainApp.Wallets.Wallet
 
   # POST /services - Create a new service
   def create(conn, params) do

@@ -3,6 +3,7 @@ defmodule BlockchainApp.Transactions.RateLimitedQueue do
   GenServer for rate-limited TON API requests.
   Ensures maximum 1 request per second to avoid spamming the API.
   """
+
   use GenServer
   require Logger
 

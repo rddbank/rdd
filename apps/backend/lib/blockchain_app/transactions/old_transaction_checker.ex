@@ -4,6 +4,7 @@ defmodule BlockchainApp.Transactions.OldTransactionChecker do
   Transactions older than 30 minutes are checked against the blockchain before marking as failed.
   Uses RateLimitedQueue to avoid spamming the TON API.
   """
+
   use GenServer
   require Logger
 
@@ -48,13 +49,13 @@ defmodule BlockchainApp.Transactions.OldTransactionChecker do
 
   @impl true
   def handle_cast(:check_old_transactions, state) do
-    do_check_old_transactions()
+    run_old_transaction_check()
     {:noreply, %{state | last_check: DateTime.utc_now()}}
   end
 
   @impl true
   def handle_info(:check_old_transactions, state) do
-    do_check_old_transactions()
+    run_old_transaction_check()
     schedule_check(@check_interval)
     {:noreply, %{state | last_check: DateTime.utc_now()}}
   end
@@ -65,7 +66,7 @@ defmodule BlockchainApp.Transactions.OldTransactionChecker do
     Process.send_after(self(), :check_old_transactions, interval)
   end
 
-  defp do_check_old_transactions do
+  defp run_old_transaction_check do
     Logger.info("Checking for old pending transactions...")
 
     old_transactions = find_old_pending_transactions()

@@ -4,12 +4,12 @@ defmodule BlockchainAppWeb.RoutingController do
   alias BlockchainApp.Admin
   alias BlockchainApp.Admin.Permissions
   alias BlockchainApp.Auth.WalletSession
-  alias BlockchainApp.Ton.Address
   alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Networks.Network
   alias BlockchainApp.Projects.Project
   alias BlockchainApp.Repo
   alias BlockchainApp.Swaps
+  alias BlockchainApp.Ton.Address
 
   @max_list 50
   @max_payouts 10
@@ -90,7 +90,7 @@ defmodule BlockchainAppWeb.RoutingController do
   # for every hop.
   def quote(conn, params) do
     if is_binary(params["from"]) and is_binary(params["to"]) do
-      do_quote(conn, params)
+      perform_quote(conn, params)
     else
       conn
       |> put_status(400)
@@ -98,7 +98,7 @@ defmodule BlockchainAppWeb.RoutingController do
     end
   end
 
-  defp do_quote(conn, params) do
+  defp perform_quote(conn, params) do
     with {:ok, from} <- fetch_pair(params["from"]),
          {:ok, to} <- fetch_pair(params["to"]),
          {:ok, vias} <- fetch_via_pairs(params["via"]),

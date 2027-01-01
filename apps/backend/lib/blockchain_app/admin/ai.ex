@@ -273,7 +273,9 @@ defmodule BlockchainApp.Admin.AI do
         headers =
           headers
           |> Enum.reject(fn {_k, v} -> v in [nil, ""] end)
-          |> Map.new(fn {k, v} -> {to_string(k) |> String.trim(), to_string(v) |> String.trim()} end)
+          |> Map.new(fn {k, v} ->
+            {to_string(k) |> String.trim(), to_string(v) |> String.trim()}
+          end)
 
         cond do
           map_size(headers) == 0 ->

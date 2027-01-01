@@ -1,8 +1,8 @@
 defmodule BlockchainAppWeb.WidgetsController do
   use BlockchainAppWeb, :controller
 
-  alias BlockchainApp.Repo
   alias BlockchainApp.Projects.Project
+  alias BlockchainApp.Repo
   alias BlockchainApp.Widgets
   alias BlockchainApp.Widgets.Widget
 

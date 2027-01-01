@@ -3,16 +3,16 @@ defmodule BlockchainAppWeb.ProjectsController do
 
   import Ecto.Query, only: [from: 2]
 
-  alias BlockchainApp.Repo
   alias BlockchainApp.Admin
   alias BlockchainApp.Admin.Permissions
   alias BlockchainApp.Auth.WalletSession
-  alias BlockchainApp.Projects.Project
-  alias BlockchainApp.Networks.Network
   alias BlockchainApp.Currencies.Currency
-  alias BlockchainApp.Wallets.Wallet
+  alias BlockchainApp.Networks.Network
+  alias BlockchainApp.Projects.Project
+  alias BlockchainApp.Repo
   alias BlockchainApp.Ton.Address
   alias BlockchainApp.Transactions
+  alias BlockchainApp.Wallets.Wallet
 
   @default_finalization_time 30 * 60
 
@@ -359,15 +359,11 @@ defmodule BlockchainAppWeb.ProjectsController do
       |> Repo.all()
       # wallet_address is stored in whatever format the owner supplied;
       # compare canonically so raw/friendly spellings of one wallet match.
-      |> Enum.filter(
-        fn %{project: p} ->
-          scope == :all or
-            (is_binary(scope) and Address.equal?(p.wallet_address, scope))
-        end
-      )
-      |> Enum.filter(
-        fn %{network_testnet: env} -> is_nil(testnet) or env == testnet end
-      )
+      |> Enum.filter(fn %{project: p} ->
+        scope == :all or
+          (is_binary(scope) and Address.equal?(p.wallet_address, scope))
+      end)
+      |> Enum.filter(fn %{network_testnet: env} -> is_nil(testnet) or env == testnet end)
 
     # period param (English) - allowed values:
     # "1h", "24h", "7d", "1m", "1y", "all"
@@ -395,10 +391,10 @@ defmodule BlockchainAppWeb.ProjectsController do
 
     projects_with_amount =
       Enum.map(projects, fn %{
-            project: p,
-            network_name: network_name,
-            network_testnet: network_testnet
-          } ->
+                              project: p,
+                              network_name: network_name,
+                              network_testnet: network_testnet
+                            } ->
         amount = Transactions.sum_confirmed_between(p.id, from_ts, to_ts)
 
         base =

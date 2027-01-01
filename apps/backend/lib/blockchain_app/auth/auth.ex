@@ -10,8 +10,8 @@ defmodule BlockchainApp.Auth do
   import Ecto.Query, only: [from: 2]
   require Logger
 
-  alias BlockchainApp.Repo
   alias BlockchainApp.Auth.TonProofChallenge
+  alias BlockchainApp.Repo
 
   # 10 minutes
   @proof_payload_ttl_seconds 600
