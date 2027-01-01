@@ -4,7 +4,7 @@ defmodule BlockchainApp.Repo.Migrations.CreateAuthChallenges do
   def change do
     create table(:auth_challenges) do
       add :address, :string, null: false
-      add :challenge, :string, null: false, unique: true
+      add :challenge, :string, null: false
       add :expires_at, :utc_datetime, null: false
       timestamps(type: :utc_datetime)
     end
