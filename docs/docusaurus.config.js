@@ -7,7 +7,7 @@ const darkCodeTheme = themes.dracula;
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'Red Diamond Pay Documentation',
+  title: 'Red Diamond Documentation',
   tagline: 'Crypto Payment Platform API & MCP Server',
   favicon: 'img/favicon.ico',
 
@@ -71,9 +71,9 @@ const config = {
     // Replace with your project's social card
     // image: 'img/docusaurus-social-card.jpg',
     navbar: {
-      title: 'Red Diamond Pay',
+      title: 'Red Diamond',
       logo: {
-        alt: 'Red Diamond Pay Logo',
+        alt: 'Red Diamond logo',
         src: 'img/logo.svg',
       },
       items: [
