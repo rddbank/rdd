@@ -1,0 +1,103 @@
+/**
+ * Any CSS included here will be global. The classic template
+ * bundles Infima by default. Infima is a CSS framework designed to
+ * work well for content-centric websites.
+ */
+
+/* You can override the default Infima variables here. */
+:root {
+  --ifm-color-primary: #d92a3a;
+  --ifm-color-primary-dark: #c22533;
+  --ifm-color-primary-darker: #b82230;
+  --ifm-color-primary-darkest: #a51f2c;
+  --ifm-color-primary-light: #e32e3e;
+  --ifm-color-primary-lighter: #e53343;
+  --ifm-color-primary-lightest: #e83949;
+  --ifm-code-font-size: 95%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+}
+
+/* For readability concerns, you should choose a lighter palette in dark mode. */
+[data-theme='dark'] {
+  --ifm-color-primary: #e83343;
+  --ifm-color-primary-dark: #d92a3a;
+  --ifm-color-primary-darker: #c22533;
+  --ifm-color-primary-darkest: #b82230;
+  --ifm-color-primary-light: #f04050;
+  --ifm-color-primary-lighter: #f34b5b;
+  --ifm-color-primary-lightest: #f65766;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}
+
+/* Custom styles for API documentation */
+.api-method {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-right: 0.5rem;
+}
+
+.api-method.get {
+  background-color: #61affe;
+  color: white;
+}
+
+.api-method.post {
+  background-color: #49cc90;
+  color: white;
+}
+
+.api-method.put {
+  background-color: #fca130;
+  color: white;
+}
+
+.api-method.patch {
+  background-color: #50e3c2;
+  color: white;
+}
+
+.api-method.delete {
+  background-color: #f93e3e;
+  color: white;
+}
+
+.api-endpoint {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 1rem;
+  margin: 0.5rem 0;
+}
+
+/* Code block styling */
+.prism-code {
+  border-radius: 0.5rem;
+}
+
+/* Table styling */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+}
+
+th, td {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  padding: 0.75rem;
+  text-align: left;
+}
+
+th {
+  background-color: var(--ifm-color-emphasis-100);
+  font-weight: 600;
+}
+
+tr:nth-child(even) {
+  background-color: var(--ifm-color-emphasis-50);
+}
+
+/* Callout styling */
+.admonition {
+  margin: 1rem 0;
+}
