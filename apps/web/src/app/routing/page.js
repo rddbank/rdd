@@ -93,6 +93,23 @@ function mockVenueParams(networks) {
   return params;
 }
 
+// Stored per-venue params win field-by-field; venues or fields the project
+// never set fall back to the demo defaults so the card is never empty.
+function mergeVenueParams(defaults, stored) {
+  const merged = {};
+  Object.entries(defaults || {}).forEach(([scope, providers]) => {
+    merged[scope] = { ...providers };
+  });
+  Object.entries(stored || {}).forEach(([scope, providers]) => {
+    const target = { ...(merged[scope] || {}) };
+    Object.entries(providers || {}).forEach(([provider, params]) => {
+      target[provider] = { ...(target[provider] || {}), ...params };
+    });
+    merged[scope] = target;
+  });
+  return merged;
+}
+
 function loadRoutingSettings() {
   if (typeof window === "undefined") return {};
   try {
@@ -125,6 +142,9 @@ export default function RoutingPage() {
   const [draft, setDraft] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Venue parameter defaults come from the swaps catalog request: in API
+  // mode the card stays empty until GET /api/swaps configures the catalog.
+  const [catalogReady, setCatalogReady] = useState(MOCKS_ENABLED);
   const fetchedRouting = useRef({});
 
   useEffect(() => {
@@ -139,7 +159,10 @@ export default function RoutingPage() {
     fetch(`${API}/api/swaps`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.networks) configureSwaps(data);
+        if (data?.networks) {
+          configureSwaps(data);
+          setCatalogReady(true);
+        }
       })
       .catch(() => {});
   }, []);
@@ -224,10 +247,10 @@ export default function RoutingPage() {
         accepted: [payout],
         payoutWallets: { [payout]: project?.wallet_address ?? "" },
         disabledSwaps: {},
-        venueParams: MOCKS_ENABLED ? mockVenueParams(networks) : {},
+        venueParams: catalogReady ? mockVenueParams(networks) : {},
       };
     },
-    [defaultPayout, networks],
+    [defaultPayout, networks, catalogReady],
   );
 
   // Each project keeps its own routing configuration.
@@ -331,21 +354,17 @@ export default function RoutingPage() {
         accepted: [...new Set(accepted)],
         payoutWallets,
         disabledSwaps,
-        venueParams:
-          stored.venueParams &&
-          typeof stored.venueParams === "object" &&
-          Object.keys(stored.venueParams).length
-            ? stored.venueParams
-            : MOCKS_ENABLED
-              ? mockVenueParams(networks)
-              : {},
+        venueParams: mergeVenueParams(
+          catalogReady ? mockVenueParams(networks) : {},
+          stored.venueParams,
+        ),
       });
     } else {
       setDraft(fallback);
     }
     setDirty(false);
     setSaved(false);
-  }, [selectedProject, settings, pairs, networks, defaultDraft]);
+  }, [selectedProject, settings, pairs, networks, defaultDraft, catalogReady]);
 
   const markDirty = () => {
     setDirty(true);
@@ -464,22 +483,28 @@ export default function RoutingPage() {
     markDirty();
   };
 
-  const updateVenueParam = (scope, provider, field, raw) => {
-    const parsed = Number(String(raw).replace(",", "."));
-    const value = raw.trim() === "" || !Number.isFinite(parsed) ? null : parsed;
+  // Venue params are system-loaded: refresh pulls the current defaults for
+  // one venue or for the whole catalog instead of accepting typed input.
+  const refreshVenueParams = (scope, provider) => {
+    const defaults = mockVenueParams(networks);
     setDraft((prev) => {
       if (!prev) return prev;
       const scopes = { ...(prev.venueParams || {}) };
       const providers = { ...(scopes[scope] || {}) };
-      const entry = { ...(providers[provider] || {}) };
-      if (value === null) delete entry[field];
-      else entry[field] = value;
-      if (Object.keys(entry).length) providers[provider] = entry;
+      const fallback = defaults[scope]?.[provider];
+      if (fallback) providers[provider] = { ...fallback };
       else delete providers[provider];
       if (Object.keys(providers).length) scopes[scope] = providers;
       else delete scopes[scope];
       return { ...prev, venueParams: scopes };
     });
+    markDirty();
+  };
+
+  const refreshAllVenueParams = () => {
+    setDraft((prev) =>
+      prev ? { ...prev, venueParams: mockVenueParams(networks) } : prev,
+    );
     markDirty();
   };
 
@@ -750,7 +775,8 @@ export default function RoutingPage() {
                     <VenueParamsCard
                       networks={networks}
                       venueParams={draft.venueParams}
-                      onChange={updateVenueParam}
+                      onRefresh={refreshVenueParams}
+                      onRefreshAll={refreshAllVenueParams}
                     />
                     <SimulationCard
                       key={selectedProject.project_uid}
@@ -759,6 +785,7 @@ export default function RoutingPage() {
                       payouts={draft.payouts}
                       rates={rates}
                       disabledSwaps={draft.disabledSwaps || {}}
+                      venueParams={draft.venueParams}
                       projectUid={selectedProject.project_uid}
                     />
                   </>

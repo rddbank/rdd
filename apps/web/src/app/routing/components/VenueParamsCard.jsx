@@ -1,5 +1,7 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,16 +9,24 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useTranslations } from "@/src/hooks/useTranslations";
 import { CROSS_SWAPS, swapsForNetwork, venueKind } from "@/src/lib/swaps";
 
 const KIND_KEYS = { dex: "treeDex", router: "treeRouter", cross: "treeCross" };
 
-function VenueRow({ scope, provider, params, onField }) {
+const fmtTvl = (value) =>
+  Number.isFinite(value)
+    ? value.toLocaleString(undefined, {
+        style: "currency",
+        currency: "USD",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      })
+    : "—";
+
+function VenueRow({ scope, provider, params, onRefresh }) {
   const { t } = useTranslations();
   const kindKey = KIND_KEYS[venueKind(provider)] || "treeDex";
-  const fieldId = `${scope}-${provider}`.replace(/[^a-z0-9]/gi, "");
 
   return (
     <div className="flex items-center gap-3 py-1.5">
@@ -26,41 +36,31 @@ function VenueRow({ scope, provider, params, onField }) {
       <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
         {t(`routing.${kindKey}`)}
       </span>
-      <label
-        className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground"
-        htmlFor={`venue-fee-${fieldId}`}
+      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+        {t("routing.venueFee")}:{" "}
+        {Number.isFinite(params?.fee) ? `${params.fee}%` : "—"}
+      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {t("routing.venueTvl")}: {fmtTvl(params?.tvl)}
+      </span>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        onClick={() => onRefresh(scope, provider)}
+        aria-label={t("routing.venueRefresh")}
       >
-        {t("routing.venueFee")}
-        <Input
-          id={`venue-fee-${fieldId}`}
-          type="number"
-          min="0"
-          step="any"
-          className="h-7 w-20 text-right tabular-nums"
-          value={params?.fee ?? ""}
-          onChange={(event) => onField("fee", event.target.value)}
-        />
-      </label>
-      <label
-        className="flex items-center gap-1.5 text-xs text-muted-foreground"
-        htmlFor={`venue-tvl-${fieldId}`}
-      >
-        {t("routing.venueTvl")}
-        <Input
-          id={`venue-tvl-${fieldId}`}
-          type="number"
-          min="0"
-          step="any"
-          className="h-7 w-24 text-right tabular-nums"
-          value={params?.tvl ?? ""}
-          onChange={(event) => onField("tvl", event.target.value)}
-        />
-      </label>
+        <RefreshCw />
+      </Button>
     </div>
   );
 }
 
-export default function VenueParamsCard({ networks, venueParams, onChange }) {
+export default function VenueParamsCard({
+  networks,
+  venueParams,
+  onRefresh,
+  onRefreshAll,
+}) {
   const { t } = useTranslations();
 
   const groups = [
@@ -79,8 +79,16 @@ export default function VenueParamsCard({ networks, venueParams, onChange }) {
   return (
     <Card className="mt-4 max-w-3xl shrink-0">
       <CardHeader>
-        <CardTitle>{t("routing.venueParamsTitle")}</CardTitle>
-        <CardDescription>{t("routing.venueParamsHint")}</CardDescription>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <CardTitle>{t("routing.venueParamsTitle")}</CardTitle>
+            <CardDescription>{t("routing.venueParamsHint")}</CardDescription>
+          </div>
+          <Button size="sm" variant="outline" onClick={onRefreshAll}>
+            <RefreshCw />
+            {t("routing.venueRefreshAll")}
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {groups.map((group) => (
@@ -95,9 +103,7 @@ export default function VenueParamsCard({ networks, venueParams, onChange }) {
                   scope={group.scope}
                   provider={provider}
                   params={venueParams?.[group.scope]?.[provider]}
-                  onField={(field, value) =>
-                    onChange(group.scope, provider, field, value)
-                  }
+                  onRefresh={onRefresh}
                 />
               ))}
             </div>

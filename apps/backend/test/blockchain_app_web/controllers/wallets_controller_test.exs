@@ -23,6 +23,36 @@ defmodule BlockchainAppWeb.WalletsControllerTest do
       assert body["status"] == "ok"
       assert body["wallets"] == []
     end
+
+    test "filters wallets by network environment", %{conn: conn} do
+      testnet_network = insert_network()
+      mainnet_network = insert_network(%{"name" => "Ethereum", "testnet" => false})
+      unbound_address = "0:#{String.duplicate("ef", 32)}"
+
+      insert_wallet(%{
+        "address" => ton_address(),
+        "network_id" => testnet_network.id
+      })
+
+      insert_wallet(%{
+        "address" => other_ton_address(),
+        "network_id" => mainnet_network.id
+      })
+
+      insert_wallet(%{"address" => unbound_address})
+
+      conn = get(conn, ~p"/wallets?testnet=true")
+      body = json_response(conn, 200)
+
+      assert Enum.sort(Enum.map(body["wallets"], & &1["address"])) ==
+               Enum.sort([ton_address(), unbound_address])
+
+      conn = get(conn, ~p"/wallets?testnet=false")
+      body = json_response(conn, 200)
+
+      assert Enum.sort(Enum.map(body["wallets"], & &1["address"])) ==
+               Enum.sort([other_ton_address(), unbound_address])
+    end
   end
 
   describe "POST /wallets" do

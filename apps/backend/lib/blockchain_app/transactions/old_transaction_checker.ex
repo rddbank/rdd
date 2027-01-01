@@ -8,6 +8,7 @@ defmodule BlockchainApp.Transactions.OldTransactionChecker do
   require Logger
 
   alias BlockchainApp.Repo
+  alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
   alias BlockchainApp.Transactions.OnchainStatusChecker
   alias BlockchainApp.Transactions.RateLimitedQueue
@@ -125,8 +126,20 @@ defmodule BlockchainApp.Transactions.OldTransactionChecker do
       :ok ->
         Logger.info("Successfully enqueued transaction #{tx.id} for status check")
 
+        Transactions.log_event(
+          tx.id,
+          "blockchain",
+          "enqueued for periodic on-chain check"
+        )
+
       {:error, :full} ->
         Logger.warning("RateLimitedQueue is full, transaction #{tx.id} will be checked later")
+
+        Transactions.log_event(
+          tx.id,
+          "warn",
+          "status check deferred: rate limit queue full"
+        )
     end
   end
 end

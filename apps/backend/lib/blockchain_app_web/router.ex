@@ -138,6 +138,7 @@ defmodule BlockchainAppWeb.Router do
 
     # Transaction endpoints (public merchant API)
     get "/transaction/:id/status", BlockchainAppWeb.TransactionController, :status
+    get "/transaction/:id/log", BlockchainAppWeb.TransactionController, :log
     get "/transaction/:id/comments", BlockchainAppWeb.TransactionController, :get_comments
     get "/transaction/:id/redirect", BlockchainAppWeb.TransactionController, :redirect_to_status
     get "/transaction/:id/info", BlockchainAppWeb.TransactionController, :info
@@ -157,9 +158,13 @@ defmodule BlockchainAppWeb.Router do
     # Admin: current wallet's permission mask (open, returns zeros without wallet)
     scope "/admin" do
       get "/me", BlockchainAppWeb.AdminController, :me
+      get "/password/status", BlockchainAppWeb.AdminPasswordController, :status
 
-      # Read-only MCP JSON-RPC endpoint for AI clients
-      post "/mcp", BlockchainAppWeb.McpController, :call
+      # MCP JSON-RPC endpoint for AI clients; /testnet and /mainnet scope all
+      # tools to a single network environment
+      post "/mcp", BlockchainAppWeb.McpController, :invoke
+      post "/mcp/testnet", BlockchainAppWeb.McpController, :invoke_testnet
+      post "/mcp/mainnet", BlockchainAppWeb.McpController, :invoke_mainnet
     end
 
     scope "/admin" do
@@ -183,18 +188,44 @@ defmodule BlockchainAppWeb.Router do
       delete "/users/:id", BlockchainAppWeb.AdminController, :delete
     end
 
+    scope "/admin/mcp-tokens" do
+      pipe_through :perm_users_read
+      get "/", BlockchainAppWeb.McpTokensController, :index
+    end
+
+    scope "/admin/mcp-tokens" do
+      pipe_through :perm_users_create
+      post "/", BlockchainAppWeb.McpTokensController, :create
+    end
+
+    scope "/admin/mcp-tokens" do
+      pipe_through :perm_users_delete
+      delete "/:id", BlockchainAppWeb.McpTokensController, :delete
+    end
+
     scope "/admin/settings" do
       pipe_through :perm_settings_read
       get "/database", BlockchainAppWeb.AdminController, :show_database
       get "/platform", BlockchainAppWeb.AdminController, :show_platform
+      get "/ai", BlockchainAppWeb.AIController, :show_settings
+      get "/ai/models", BlockchainAppWeb.AIController, :models
     end
 
     scope "/admin/settings" do
       pipe_through :perm_settings_update
       put "/database", BlockchainAppWeb.AdminController, :update_database
       patch "/database", BlockchainAppWeb.AdminController, :update_database
+      post "/database/test", BlockchainAppWeb.AdminController, :test_database
       put "/platform", BlockchainAppWeb.AdminController, :update_platform
       patch "/platform", BlockchainAppWeb.AdminController, :update_platform
+      put "/ai", BlockchainAppWeb.AIController, :update_settings
+      patch "/ai", BlockchainAppWeb.AIController, :update_settings
+      post "/ai/test", BlockchainAppWeb.AIController, :test
+    end
+
+    scope "/admin/ai" do
+      pipe_through :rate_limited_strict
+      post "/chat", BlockchainAppWeb.AIController, :chat
     end
 
     scope "/admin/widgets" do
@@ -227,6 +258,14 @@ defmodule BlockchainAppWeb.Router do
     post "/ton-proof/verify", BlockchainAppWeb.TonProofController, :verify
     post "/wallet-session", BlockchainAppWeb.WalletSessionController, :create
     post "/wallet-session/logout", BlockchainAppWeb.WalletSessionController, :logout
+  end
+
+  # Admin password setup/login: strict rate limit (credential attempts).
+  scope scope_path do
+    pipe_through [:api, :rate_limited_strict]
+
+    post "/admin/password/setup", BlockchainAppWeb.AdminPasswordController, :setup
+    post "/admin/password/login", BlockchainAppWeb.AdminPasswordController, :login
   end
 
   # Public transaction writes: strict rate limit (creation + callbacks).

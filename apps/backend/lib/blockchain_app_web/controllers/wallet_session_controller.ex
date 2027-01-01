@@ -1,6 +1,7 @@
 defmodule BlockchainAppWeb.WalletSessionController do
   use BlockchainAppWeb, :controller
 
+  alias BlockchainApp.Admin.Password
   alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.Chains.Address
   alias BlockchainApp.Networks.Network
@@ -57,8 +58,11 @@ defmodule BlockchainAppWeb.WalletSessionController do
   end
 
   defp manual_wallet_auth_enabled? do
-    Application.get_env(:blockchain_app, :manual_wallet_auth, false) or
-      not Application.get_env(:blockchain_app, :ton_proof_enabled, true)
+    # Once an admin password is configured the gate is the only way in:
+    # issuing wallet sessions for arbitrary addresses would bypass it.
+    not Password.gate_enabled?() and
+      (Application.get_env(:blockchain_app, :manual_wallet_auth, false) or
+         not Application.get_env(:blockchain_app, :ton_proof_enabled, true))
   end
 
   defp fetch_address(params) do

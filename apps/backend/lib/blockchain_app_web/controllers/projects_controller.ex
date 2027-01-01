@@ -224,11 +224,17 @@ defmodule BlockchainAppWeb.ProjectsController do
     end
   end
 
-  # GET /networks - List all available networks
-  def list_networks(conn, _params) do
-    networks =
-      from(n in Network, order_by: n.name)
-      |> Repo.all()
+  # GET /networks - List all available networks (?testnet=true|false filters by environment)
+  def list_networks(conn, params) do
+    query = from(n in Network, order_by: n.name)
+
+    query =
+      case testnet_param(params) do
+        nil -> query
+        flag -> from(n in query, where: n.testnet == ^flag)
+      end
+
+    networks = Repo.all(query)
 
     json(conn, %{
       status: "ok",
@@ -323,7 +329,22 @@ defmodule BlockchainAppWeb.ProjectsController do
     end
   end
 
-  def by_wallet(conn, %{"address" => address}) when is_binary(address) do
+  def by_wallet(conn, %{"address" => address} = params) when is_binary(address) do
+    # The path address is kept for route compatibility; authorization scopes
+    # results to the session wallet (or all wallets for admin-bit callers).
+    _ = address
+    testnet = testnet_param(params)
+    caller = WalletSession.wallet_address(conn)
+
+    # Callers with the admin bit see projects across all wallets; everyone
+    # else is scoped to their own session wallet, never the path address.
+    scope =
+      if is_binary(caller) and caller != "" and admin_mask?(caller) do
+        :all
+      else
+        caller
+      end
+
     projects =
       from(p in Project,
         left_join: n in Network,
@@ -331,13 +352,22 @@ defmodule BlockchainAppWeb.ProjectsController do
         order_by: [desc: p.created_at],
         select: %{
           project: p,
-          network_name: n.name
+          network_name: n.name,
+          network_testnet: n.testnet
         }
       )
       |> Repo.all()
       # wallet_address is stored in whatever format the owner supplied;
       # compare canonically so raw/friendly spellings of one wallet match.
-      |> Enum.filter(fn %{project: p} -> Address.equal?(p.wallet_address, address) end)
+      |> Enum.filter(
+        fn %{project: p} ->
+          scope == :all or
+            (is_binary(scope) and Address.equal?(p.wallet_address, scope))
+        end
+      )
+      |> Enum.filter(
+        fn %{network_testnet: env} -> is_nil(testnet) or env == testnet end
+      )
 
     # period param (English) - allowed values:
     # "1h", "24h", "7d", "1m", "1y", "all"
@@ -364,7 +394,11 @@ defmodule BlockchainAppWeb.ProjectsController do
       end
 
     projects_with_amount =
-      Enum.map(projects, fn %{project: p, network_name: network_name} ->
+      Enum.map(projects, fn %{
+            project: p,
+            network_name: network_name,
+            network_testnet: network_testnet
+          } ->
         amount = Transactions.sum_confirmed_between(p.id, from_ts, to_ts)
 
         base =
@@ -375,6 +409,7 @@ defmodule BlockchainAppWeb.ProjectsController do
             :description,
             :wallet_address,
             :currency_symbol,
+            :network_id,
             :merchant_url,
             :min_amount,
             :max_amount,
@@ -388,6 +423,7 @@ defmodule BlockchainAppWeb.ProjectsController do
 
         base
         |> Map.put(:network, network_name)
+        |> Map.put(:network_testnet, network_testnet)
         |> Map.put(:amount, amount)
       end)
 
@@ -450,6 +486,21 @@ defmodule BlockchainAppWeb.ProjectsController do
       reason ->
         render_create_error(conn, reason)
     end
+  end
+
+  defp testnet_param(params) do
+    case params["testnet"] do
+      v when v in ["true", "1"] -> true
+      v when v in ["false", "0"] -> false
+      _ -> nil
+    end
+  end
+
+  # True when the wallet's permission mask carries the admin bit.
+  defp admin_mask?(wallet) do
+    wallet
+    |> Admin.permissions_for()
+    |> Permissions.admin?()
   end
 
   defp translate_errors(changeset) do

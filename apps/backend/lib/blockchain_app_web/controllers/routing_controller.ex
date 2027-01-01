@@ -104,10 +104,11 @@ defmodule BlockchainAppWeb.RoutingController do
          {:ok, vias} <- fetch_via_pairs(params["via"]),
          {:ok, amount} <- parse_amount(params["amount"]),
          {:ok, commission} <- parse_commission(params["commission"]),
+         {:ok, venue_params} <- parse_venue_params(params["venue_params"]),
          {:ok, rates} <- parse_rates(params["rates"]),
          {:ok, disabled} <- fetch_disabled_swaps(params["project_uid"]) do
       pairs = [from | vias] ++ [to]
-      hops = build_hops(pairs, amount, commission, rates, disabled)
+      hops = build_hops(pairs, amount, commission, rates, disabled, venue_params)
 
       all_ok = hops != [] and Enum.all?(hops, & &1.ok)
       final = List.last(hops)
@@ -446,6 +447,13 @@ defmodule BlockchainAppWeb.RoutingController do
 
   defp parse_commission(_), do: {:error, :invalid_commission}
 
+  # Optional per-venue fee/TVL settings for the quote; absent or malformed
+  # values fall back to the flat commission parameter.
+  defp parse_venue_params(value) when is_map(value),
+    do: {:ok, normalize_venue_params(value)}
+
+  defp parse_venue_params(_), do: {:ok, nil}
+
   defp parse_rates(rates) when is_map(rates) do
     clean =
       rates
@@ -508,7 +516,7 @@ defmodule BlockchainAppWeb.RoutingController do
     end
   end
 
-  defp build_hops(pairs, amount, commission, rates, disabled) do
+  defp build_hops(pairs, amount, commission, rates, disabled, venue_params) do
     {hops, _current} =
       pairs
       |> Enum.chunk_every(2, 1, :discard)
@@ -524,7 +532,8 @@ defmodule BlockchainAppWeb.RoutingController do
 
         if ok? do
           usd_in = current * rate_from
-          commission_usd = usd_in * commission / 100
+          fee_pct = hop_fee_pct(from, to, provider, venue_params, commission)
+          commission_usd = usd_in * fee_pct / 100
           amount_out = (usd_in - commission_usd) / rate_to
 
           {%{
@@ -545,6 +554,24 @@ defmodule BlockchainAppWeb.RoutingController do
       end)
 
     hops
+  end
+
+  # The venue's configured fee (%) wins when the client sends venue_params;
+  # the flat commission stays as the fallback for older clients.
+  defp hop_fee_pct(_from, _to, _provider, nil, commission), do: commission
+
+  defp hop_fee_pct(from, to, provider, venue_params, _commission) do
+    scope =
+      if Swaps.cross_network?(from, to),
+        do: "cross",
+        else: to_string(to.network_id)
+
+    with providers when is_map(providers) <- Map.get(venue_params, scope),
+         entry when is_map(entry) <- provider && Map.get(providers, provider) do
+      Map.get(entry, :fee, 0) || 0
+    else
+      _ -> 0
+    end
   end
 
   defp hop_provider(from, to) do

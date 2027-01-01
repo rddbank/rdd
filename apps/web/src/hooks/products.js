@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTestnet } from "@/src/lib/environment";
 import { useAppWallet } from "./useAppWallet";
 import { useProjects } from "./useProjects";
 
 export function useProductsPage() {
   const wallet = useAppWallet();
+  const testnet = useTestnet();
   const {
     projects,
     selectedProject,
@@ -40,8 +42,8 @@ export function useProductsPage() {
     const projectParam = selectedProject
       ? `&project_id=${selectedProject.id}`
       : "";
-    return `/api/products?wallet_address=${wallet}${projectParam}`;
-  }, [wallet, selectedProject]);
+    return `/api/products?wallet_address=${wallet}${projectParam}&testnet=${testnet}`;
+  }, [wallet, selectedProject, testnet]);
 
   // Load products from backend on mount or when project changes
   useEffect(() => {

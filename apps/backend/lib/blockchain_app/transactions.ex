@@ -2,10 +2,39 @@ defmodule BlockchainApp.Transactions do
   import Ecto.Query, warn: false
   alias BlockchainApp.Repo
   alias BlockchainApp.Transactions.BlockchainTransaction
+  alias BlockchainApp.Transactions.TransactionLogEntry
 
   def list_transactions, do: Repo.all(BlockchainTransaction)
 
   def get_transaction(id), do: Repo.get(BlockchainTransaction, id)
+
+  @doc """
+  Append a levelled entry to a transaction's isolated log.
+  Levels: debug, info, warn, error, blockchain. Logging failures are
+  returned as errors and never raise, so instrumentation cannot break
+  the transaction flow.
+  """
+  def log_event(transaction_id, level, message) when is_binary(transaction_id) do
+    %TransactionLogEntry{}
+    |> TransactionLogEntry.changeset(%{
+      transaction_id: transaction_id,
+      level: to_string(level),
+      message: to_string(message)
+    })
+    |> Repo.insert()
+  rescue
+    e -> {:error, e}
+  end
+
+  @doc "All log entries for a transaction, oldest first."
+  def list_log(transaction_id) when is_binary(transaction_id) do
+    Repo.all(
+      from(e in TransactionLogEntry,
+        where: e.transaction_id == ^transaction_id,
+        order_by: [asc: e.inserted_at, asc: e.id]
+      )
+    )
+  end
 
   def create_transaction(attrs \\ %{}) do
     %BlockchainTransaction{}

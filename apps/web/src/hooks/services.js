@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTestnet } from "@/src/lib/environment";
 import { useAppWallet } from "./useAppWallet";
 import { useProjects } from "./useProjects";
 
@@ -8,6 +9,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "";
 
 export function useServicesPage() {
   const wallet = useAppWallet();
+  const testnet = useTestnet();
   const {
     projects,
     selectedProject,
@@ -41,8 +43,8 @@ export function useServicesPage() {
     const projectParam = selectedProject
       ? `&project_id=${selectedProject.id}`
       : "";
-    return `${API}/api/services?wallet_address=${wallet}${projectParam}`;
-  }, [wallet, selectedProject]);
+    return `${API}/api/services?wallet_address=${wallet}${projectParam}&testnet=${testnet}`;
+  }, [wallet, selectedProject, testnet]);
 
   // Load services from backend on mount or when project changes
   useEffect(() => {

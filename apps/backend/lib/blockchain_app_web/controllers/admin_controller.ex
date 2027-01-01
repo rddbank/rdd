@@ -123,6 +123,25 @@ defmodule BlockchainAppWeb.AdminController do
     end
   end
 
+  # POST /admin/settings/database/test
+  def test_database(conn, params) do
+    attrs = Map.get(params, "database", params)
+
+    case Database.test_settings(attrs) do
+      {:ok, :connected} ->
+        json(conn, %{status: "ok", connected: true})
+
+      {:error, reason} ->
+        conn
+        |> put_status(422)
+        |> json(%{
+          status: "error",
+          error: "database_test_failed",
+          reason: format_reason(reason)
+        })
+    end
+  end
+
   # GET /admin/settings/platform
   def show_platform(conn, _params) do
     json(conn, %{status: "ok", platform: Platform.current_settings()})

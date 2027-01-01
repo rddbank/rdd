@@ -6,15 +6,6 @@ import { useProjects } from "./useProjects";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
-export const WIDGET_TYPES = [
-  "payment_link",
-  "pay_button",
-  "paywall",
-  "subscription",
-];
-
-export const BILLING_PERIODS = ["day", "week", "month", "year"];
-
 const EMPTY_FORM = {
   type: "payment_link",
   title: "",
@@ -71,7 +62,10 @@ export function useWidgetsPage() {
       const res = await fetch(widgetsUrl);
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setWidgets(Array.isArray(data.widgets) ? data.widgets : []);
+        const nextWidgets = Array.isArray(data.widgets) ? data.widgets : [];
+        setWidgets(
+          nextWidgets.filter((widget) => widget.type === "payment_link"),
+        );
       } else {
         setWidgets([]);
       }

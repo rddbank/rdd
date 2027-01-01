@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTestnet } from "@/src/lib/environment";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
 export function useProjects(wallet) {
+  const testnet = useTestnet();
   const [projects, setProjects] = useState([]);
   const [networks, setNetworks] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -15,7 +17,7 @@ export function useProjects(wallet) {
     async function loadNetworks() {
       setLoadingNetworks(true);
       try {
-        const res = await fetch(`${API}/api/networks`);
+        const res = await fetch(`${API}/api/networks?testnet=${testnet}`);
         const data = await res.json();
         setNetworks(Array.isArray(data.networks) ? data.networks : []);
       } catch (e) {
@@ -26,7 +28,7 @@ export function useProjects(wallet) {
     }
 
     loadNetworks();
-  }, []);
+  }, [testnet]);
 
   useEffect(() => {
     if (!wallet) return;
@@ -36,7 +38,9 @@ export function useProjects(wallet) {
     async function loadProjects() {
       setLoadingProjects(true);
       try {
-        const res = await fetch(`${API}/api/projects/wallet/${wallet}`);
+        const res = await fetch(
+          `${API}/api/projects/wallet/${wallet}?testnet=${testnet}`,
+        );
         const data = await res.json();
         if (cancelled) return;
         const list = Array.isArray(data.projects) ? data.projects : [];
@@ -56,7 +60,7 @@ export function useProjects(wallet) {
     return () => {
       cancelled = true;
     };
-  }, [wallet]);
+  }, [wallet, testnet]);
 
   const networksMap = useMemo(() => {
     const map = {};
@@ -77,6 +81,7 @@ export function useProjects(wallet) {
     projects,
     setProjects,
     networks,
+    testnet,
     selectedProject,
     selectedNetwork,
     networksMap,

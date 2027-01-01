@@ -4,6 +4,7 @@ import { useTonConnectUI, useTonWallet } from "@tonconnect/ui-react";
 import {
   ArrowLeftRight,
   Blocks,
+  Bot,
   Briefcase,
   ChevronsUpDown,
   FlaskConical,
@@ -46,6 +47,8 @@ import { cn } from "@/lib/utils";
 import { useAppWallet } from "@/src/hooks/useAppWallet";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useTranslations } from "@/src/hooks/useTranslations";
+import { clearAdminPasswordUnlock } from "@/src/lib/admin-password";
+import { setTestnet, useTestnet } from "@/src/lib/environment";
 import { clearWalletAuth } from "@/src/lib/ton-proof";
 
 export function AppSidebar() {
@@ -53,7 +56,7 @@ export function AppSidebar() {
   const wallet = useTonWallet();
   const [mounted, setMounted] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [testnet, setTestnet] = useState(false);
+  const testnet = useTestnet();
   const [comingSoonSection, setComingSoonSection] = useState(null);
   const userFriendlyAddress = useAppWallet();
   const pathname = usePathname();
@@ -62,18 +65,16 @@ export function AppSidebar() {
 
   useEffect(() => {
     setMounted(true);
-    setTestnet(localStorage.getItem("rd-testnet") === "1");
   }, []);
 
   const handleTestnetChange = (checked) => {
-    const value = checked === true;
-    setTestnet(value);
-    localStorage.setItem("rd-testnet", value ? "1" : "0");
+    setTestnet(checked === true);
   };
 
   const handleDisconnect = async () => {
     localStorage.removeItem("lastPage");
     clearWalletAuth();
+    clearAdminPasswordUnlock();
     try {
       await tonConnectUI?.disconnect();
     } catch (error) {
@@ -148,6 +149,11 @@ export function AppSidebar() {
     ...(canAnyAdmin
       ? [
           {
+            href: "/chat",
+            label: t("sidebar.aiChat"),
+            icon: Bot,
+          },
+          {
             href: "/admin",
             label: t("sidebar.admin"),
             icon: ShieldCheck,
@@ -162,34 +168,48 @@ export function AppSidebar() {
       collapsible="icon"
     >
       <SidebarHeader className="p-2 pb-0">
-        <Link
-          href="/"
-          className="mt-1.5 flex h-8 min-w-0 items-center gap-2 pl-2 pr-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-        >
-          <Image
-            src="/shortLogo.svg"
-            width={32}
-            height={32}
-            alt="Red Diamond Pay"
-            unoptimized
-            className="size-7 shrink-0"
-          />
-          <div className="flex h-6 min-w-0 flex-1 items-center overflow-hidden py-1 group-data-[collapsible=icon]:hidden">
+        <div className="mt-1.5 flex h-8 min-w-0 items-center gap-2 pl-2 pr-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <Link
+            href="/"
+            className="flex h-full min-w-0 flex-1 items-center gap-2"
+          >
             <Image
-              src="/logo.svg"
-              width={106}
-              height={12}
+              src="/shortLogo.svg"
+              width={32}
+              height={32}
               alt="Red Diamond Pay"
               unoptimized
-              className="h-3 w-auto max-w-full object-contain object-left dark:invert"
+              className="size-7 shrink-0"
             />
-          </div>
-          {mounted && testnet && (
-            <span className="shrink-0 rounded-md bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-warning group-data-[collapsible=icon]:hidden">
-              {t("sidebar.testnet")}
-            </span>
+            <div className="flex h-6 min-w-0 flex-1 items-center overflow-hidden py-1 group-data-[collapsible=icon]:hidden">
+              <Image
+                src="/logo.svg"
+                width={106}
+                height={12}
+                alt="Red Diamond Pay"
+                unoptimized
+                className="h-3 w-auto max-w-full object-contain object-left dark:invert"
+              />
+            </div>
+          </Link>
+          {mounted && (
+            <button
+              type="button"
+              onClick={() => setTestnet(!testnet)}
+              title={t(
+                testnet ? "sidebar.switchToMainnet" : "sidebar.switchToTestnet",
+              )}
+              className={cn(
+                "shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide transition-colors group-data-[collapsible=icon]:hidden",
+                testnet
+                  ? "bg-warning/15 text-warning hover:bg-warning/25"
+                  : "bg-muted text-muted-foreground hover:bg-muted-foreground/15",
+              )}
+            >
+              {t(testnet ? "sidebar.testnet" : "sidebar.mainnet")}
+            </button>
           )}
-        </Link>
+        </div>
       </SidebarHeader>
 
       <SidebarContent>

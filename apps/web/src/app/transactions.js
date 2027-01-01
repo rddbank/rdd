@@ -860,7 +860,7 @@ export function TransactionsTable({
   const refreshStatusLocal = useCallback(
     async (txId, { silent = false } = {}) => {
       const id = String(txId);
-      if (!id || !apiUrl || MOCKS_ENABLED) return;
+      if (!id || (!apiUrl && !MOCKS_ENABLED)) return;
 
       const blockedUntil = failedRefreshUntilRef.current[id] || 0;
       if (silent && Date.now() < blockedUntil) {
@@ -959,6 +959,11 @@ export function TransactionsTable({
   const displayedTransactions = onRefreshStatus
     ? transactions || []
     : localTransactions || [];
+  const liveDetailsTx = detailsTx
+    ? (displayedTransactions.find(
+        (item) => String(item.id) === String(detailsTx.id),
+      ) ?? detailsTx)
+    : null;
   const activeRefreshingIds = onRefreshStatus
     ? refreshingIds
     : localRefreshingIds;
@@ -1282,9 +1287,17 @@ export function TransactionsTable({
       </Table>
 
       <TransactionDetailsSheet
-        tx={detailsTx}
+        tx={liveDetailsTx}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
+        onRefresh={
+          liveDetailsTx ? () => handleRefresh(liveDetailsTx.id) : undefined
+        }
+        refreshing={
+          liveDetailsTx
+            ? activeRefreshingIds.includes(String(liveDetailsTx.id))
+            : false
+        }
       />
     </div>
   );

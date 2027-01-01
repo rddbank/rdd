@@ -11,7 +11,7 @@ import {
 import { Monitor } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ThemeProvider } from "next-themes";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DevMesurer } from "@/components/dev-mesurer";
 import { PageActionsSlot } from "@/components/page-actions";
@@ -33,8 +33,21 @@ import { DEV_WALLET_ADDRESS, DEV_WALLET_ENABLED } from "@/src/lib/dev-wallet";
 import { MOCKS_ENABLED } from "@/src/lib/mock/config";
 import { MockProvider } from "@/src/lib/mock/MockProvider";
 import "@/src/lib/api-auth";
+import {
+  ADMIN_PASSWORD_UNLOCK_EVENT,
+  adminPasswordGateRelevant,
+  fetchAdminPasswordStatus,
+  isAdminPasswordUnlocked,
+} from "@/src/lib/admin-password";
 import { getAuthSession } from "@/src/lib/ton-proof";
 import { getManualWallet, getWalletSetup } from "@/src/lib/wallet-setup";
+
+// The TonConnect manifest must declare the serving origin or wallets fail
+// with domain_mismatch; /tonconnect-manifest.json is generated per request.
+const TONCONNECT_MANIFEST_URL =
+  typeof window === "undefined"
+    ? "/tonconnect-manifest.json"
+    : `${window.location.origin}/tonconnect-manifest.json`;
 
 const pageTitles = {
   "/": "pages.payments",
@@ -62,6 +75,8 @@ function AuthGuard({ children }) {
   const walletSetup = getWalletSetup();
   const manualWallet = getManualWallet();
   const session = getAuthSession();
+  const passwordGateRelevant = adminPasswordGateRelevant();
+  const [passwordGate, setPasswordGate] = useState(null);
   const sessionAddress =
     wallet?.account?.address ||
     manualWallet?.address ||
@@ -74,8 +89,51 @@ function AuthGuard({ children }) {
     walletSetup?.done === true ||
     DEV_WALLET_ENABLED ||
     wallet?.account?.address === sessionAddress;
+  // A successful admin-password login issues a backend session token; once
+  // the gate is unlocked that token (Bearer/cookie) is the credential, so the
+  // wallet-address match below must not apply — it compares against the
+  // dev/manual/TonConnect address which may differ from the password session.
+  const passwordSession =
+    passwordGateRelevant && passwordGate === "off" && isAdminPasswordUnlocked();
   const isAuthorized =
-    MOCKS_ENABLED || (isConnectionRestored && hasSession && setupComplete);
+    MOCKS_ENABLED ||
+    passwordSession ||
+    (isConnectionRestored &&
+      hasSession &&
+      setupComplete &&
+      passwordGate !== "setup" &&
+      passwordGate !== "login");
+  const passwordGatePending = passwordGateRelevant && passwordGate === null;
+
+  // Local backends can require an admin password instead of wallet sign-in:
+  // "setup" on first run, "login" afterwards, "off" when not applicable.
+  useEffect(() => {
+    if (!passwordGateRelevant || !isConnectionRestored) return;
+    let cancelled = false;
+
+    fetchAdminPasswordStatus().then((status) => {
+      if (cancelled) return;
+      if (!status) {
+        setPasswordGate("off");
+        return;
+      }
+      if (status.gate_enabled) {
+        setPasswordGate(isAdminPasswordUnlocked() ? "off" : "login");
+      } else if (status.setup_allowed && !status.password_set) {
+        setPasswordGate("setup");
+      } else {
+        setPasswordGate("off");
+      }
+    });
+
+    const onUnlock = () => setPasswordGate("off");
+    window.addEventListener(ADMIN_PASSWORD_UNLOCK_EVENT, onUnlock);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener(ADMIN_PASSWORD_UNLOCK_EVENT, onUnlock);
+    };
+  }, [passwordGateRelevant, isConnectionRestored]);
 
   useEffect(() => {
     // Save the current page on route change (except auth)
@@ -86,11 +144,17 @@ function AuthGuard({ children }) {
 
   useEffect(() => {
     // Redirect to auth only if there is no wallet and we are not on the auth page
-    if (!isConnectionRestored) return;
+    if (!isConnectionRestored || passwordGatePending) return;
     if (!isAuthorized && !requestingProof && pathname !== "/auth") {
       window.location.href = "/auth";
     }
-  }, [isAuthorized, isConnectionRestored, requestingProof, pathname]);
+  }, [
+    isAuthorized,
+    isConnectionRestored,
+    requestingProof,
+    pathname,
+    passwordGatePending,
+  ]);
 
   // Redirect dev pages in production
   useEffect(() => {
@@ -157,7 +221,7 @@ export default function RootLayout({ children }) {
             disableTransitionOnChange
           >
             <TonConnectUIProvider
-              manifestUrl="https://cdn.jsdelivr.net/gh/rddbank/manifest@main/tonconnect-manifest.json"
+              manifestUrl={TONCONNECT_MANIFEST_URL}
               analytics={{ mode: "off" }}
             >
               <TonProofProvider>
@@ -187,7 +251,7 @@ export default function RootLayout({ children }) {
           disableTransitionOnChange
         >
           <TonConnectUIProvider
-            manifestUrl="https://cdn.jsdelivr.net/gh/rddbank/manifest@main/tonconnect-manifest.json"
+            manifestUrl={TONCONNECT_MANIFEST_URL}
             analytics={{ mode: "off" }}
           >
             <TonProofProvider>

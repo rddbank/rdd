@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useTestnet } from "@/src/lib/environment";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -32,6 +33,7 @@ export default function ServiceForm({
   submitting,
   error,
 }) {
+  const testnet = useTestnet();
   const [networks, setNetworks] = useState([]);
   const [currencies, setCurrencies] = useState([]);
   const [loadingNetworks, setLoadingNetworks] = useState(true);
@@ -41,7 +43,7 @@ export default function ServiceForm({
     async function loadNetworks() {
       setLoadingNetworks(true);
       try {
-        const res = await fetch(`${API}/api/networks`);
+        const res = await fetch(`${API}/api/networks?testnet=${testnet}`);
         const data = await res.json();
         setNetworks(data.networks || []);
 
@@ -56,7 +58,7 @@ export default function ServiceForm({
     }
 
     loadNetworks();
-  }, [setNetworkId]);
+  }, [setNetworkId, testnet]);
 
   useEffect(() => {
     async function loadCurrencies(id) {

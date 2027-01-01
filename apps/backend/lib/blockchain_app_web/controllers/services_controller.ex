@@ -162,7 +162,7 @@ defmodule BlockchainAppWeb.ServicesController do
           end
       end
 
-    services = Repo.all(query)
+    services = Repo.all(query) |> filter_by_testnet(params)
 
     json(conn, %{
       status: "ok",
@@ -349,6 +349,12 @@ defmodule BlockchainAppWeb.ServicesController do
 
         case Repo.insert(changeset) do
           {:ok, transaction} ->
+            BlockchainApp.Transactions.log_event(
+              transaction.id,
+              "info",
+              "transaction created via service"
+            )
+
             conn
             |> put_status(201)
             |> json(%{
@@ -403,6 +409,25 @@ defmodule BlockchainAppWeb.ServicesController do
   defp generate_tx_hash do
     :crypto.strong_rand_bytes(32)
     |> Base.encode16(case: :lower)
+  end
+
+  defp filter_by_testnet(rows, params) do
+    case testnet_param(params) do
+      nil ->
+        rows
+
+      flag ->
+        ids = Repo.all(from n in Network, where: n.testnet == ^flag, select: n.id)
+        Enum.filter(rows, &(&1.network_id in ids))
+    end
+  end
+
+  defp testnet_param(params) do
+    case params["testnet"] do
+      v when v in ["true", "1"] -> true
+      v when v in ["false", "0"] -> false
+      _ -> nil
+    end
   end
 
   defp translate_errors(changeset) do

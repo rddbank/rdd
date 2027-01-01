@@ -1,18 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTestnet } from "@/src/lib/environment";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
 // Registered recipient wallets from the backend (GET/POST /api/wallets).
 export function useWallets() {
+  const testnet = useTestnet();
   const [wallets, setWallets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/api/wallets`);
+      const res = await fetch(`${API}/api/wallets?testnet=${testnet}`);
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
@@ -30,7 +32,7 @@ export function useWallets() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [testnet]);
 
   useEffect(() => {
     refresh();

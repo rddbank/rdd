@@ -4,7 +4,8 @@ defmodule BlockchainApp.Mcp do
 
   Tools are filtered and authorized through the same wallet bitmask permissions
   used by the admin REST API. Most tools are read-only; `create_payment`
-  creates a pending payment and requires the `transactions:create` permission.
+  creates a pending payment and `create_project`/`update_project` manage
+  projects — all require the matching `create`/`update` permission.
   """
 
   import Ecto.Query
@@ -18,9 +19,11 @@ defmodule BlockchainApp.Mcp do
   alias BlockchainApp.Projects.Project
   alias BlockchainApp.Repo
   alias BlockchainApp.Services.Service
+  alias BlockchainApp.Ton.Address, as: TonAddress
   alias BlockchainApp.TransactionComments.TransactionComment
   alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
+  alias BlockchainApp.Wallets.Wallet
 
   @protocol_version "2025-06-18"
   @server_info %{name: "red-diamond-pay-admin", version: "0.1.0"}
@@ -116,7 +119,7 @@ defmodule BlockchainApp.Mcp do
 
   defp apply_tool("get_caller_permissions", _args, ctx), do: {:ok, caller_permissions(ctx)}
 
-  defp apply_tool("list_projects", args, _ctx) do
+  defp apply_tool("list_projects", args, ctx) do
     with {:ok, wallet_address} <- optional_string(args, "wallet_address"),
          {:ok, is_active} <- optional_bool(args, "is_active"),
          {:ok, limit} <- limit_arg(args),
@@ -131,6 +134,7 @@ defmodule BlockchainApp.Mcp do
         )
         |> eq_project(:wallet_address, wallet_address)
         |> eq_project(:is_active, is_active)
+        |> maybe_network_env(env_flag(ctx))
 
       rows =
         from([project: p, network: n] in query,
@@ -155,9 +159,10 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("get_project", args, _ctx) do
+  defp apply_tool("get_project", args, ctx) do
     with {:ok, identifier} <- required_identifier(args, ["project_uid", "project_id"]),
-         {:ok, project} <- find_project(identifier) do
+         {:ok, project} <- find_project(identifier),
+         :ok <- ensure_project_env(project, ctx) do
       project = Repo.preload(project, :network)
       {:ok, %{project: serialize_project(project, %{network: project.network})}}
     else
@@ -169,9 +174,10 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("project_stats", args, _ctx) do
+  defp apply_tool("project_stats", args, ctx) do
     with {:ok, identifier} <- required_identifier(args, ["project_uid", "project_id"]),
          {:ok, project} <- find_project(identifier),
+         :ok <- ensure_project_env(project, ctx),
          {:ok, from_ts} <- optional_timestamp(args, "from"),
          {:ok, to_ts} <- optional_timestamp(args, "to"),
          {:ok, period} <- optional_string(args, "period") do
@@ -202,11 +208,12 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("list_transactions", args, _ctx) do
+  defp apply_tool("list_transactions", args, ctx) do
     with {:ok, filters} <- transaction_filters(args),
          {:ok, limit} <- limit_arg(args),
          {:ok, offset} <- offset_arg(args) do
-      rows = query_transactions(Map.merge(filters, %{limit: limit, offset: offset}))
+      filters = Map.merge(filters, %{limit: limit, offset: offset, testnet: env_flag(ctx)})
+      rows = query_transactions(filters)
 
       {:ok,
        %{
@@ -218,9 +225,9 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("get_transaction", args, _ctx) do
+  defp apply_tool("get_transaction", args, ctx) do
     with {:ok, id} <- required_string(args, "id"),
-         %{} = row <- find_transaction_row(id) do
+         %{} = row <- find_transaction_row(id, env_flag(ctx)) do
       {:ok, %{transaction: serialize_transaction(row.tx, row)}}
     else
       {:error, payload} -> {:error, payload}
@@ -228,9 +235,10 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("transaction_comments", args, _ctx) do
+  defp apply_tool("transaction_comments", args, ctx) do
     with {:ok, transaction_id} <- required_string(args, "transaction_id"),
-         %BlockchainTransaction{} <- Repo.get(BlockchainTransaction, transaction_id),
+         %BlockchainTransaction{} = tx <- Repo.get(BlockchainTransaction, transaction_id),
+         :ok <- ensure_tx_env(tx, ctx),
          {:ok, limit} <- limit_arg(args),
          {:ok, public_only} <- optional_bool(args, "public_only") do
       query =
@@ -272,7 +280,7 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("list_services", args, _ctx) do
+  defp apply_tool("list_services", args, ctx) do
     with {:ok, project_id} <- resolve_project_id(args),
          {:ok, wallet_address} <- optional_string(args, "wallet_address"),
          {:ok, is_active} <- optional_bool(args, "is_active"),
@@ -288,7 +296,8 @@ defmodule BlockchainApp.Mcp do
           service_id: service_id,
           service_uid: service_uid,
           limit: limit,
-          offset: offset
+          offset: offset,
+          testnet: env_flag(ctx)
         })
 
       {:ok,
@@ -301,9 +310,9 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("get_service", args, _ctx) do
+  defp apply_tool("get_service", args, ctx) do
     with {:ok, identifier} <- required_identifier(args, ["service_uid", "service_id", "id"]),
-         %{} = row <- find_service_row(identifier) do
+         %{} = row <- find_service_row(identifier, env_flag(ctx)) do
       {:ok, %{service: serialize_service(row.service, row)}}
     else
       {:error, :missing_identifier} ->
@@ -317,12 +326,18 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("service_transactions", args, _ctx) do
+  defp apply_tool("service_transactions", args, ctx) do
     with {:ok, identifier} <- required_identifier(args, ["service_uid", "service_id", "id"]),
-         {:ok, service} <- find_service(identifier),
+         {:ok, service} <- find_service(identifier, env_flag(ctx)),
          {:ok, limit} <- limit_arg(args),
          {:ok, offset} <- offset_arg(args) do
-      rows = query_transactions(%{service_id: service.id, limit: limit, offset: offset})
+      rows =
+        query_transactions(%{
+          service_id: service.id,
+          limit: limit,
+          offset: offset,
+          testnet: env_flag(ctx)
+        })
 
       {:ok,
        %{
@@ -339,7 +354,7 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("list_products", args, _ctx) do
+  defp apply_tool("list_products", args, ctx) do
     with {:ok, project_id} <- resolve_project_id(args),
          {:ok, wallet_address} <- optional_string(args, "wallet_address"),
          {:ok, is_active} <- optional_bool(args, "is_active"),
@@ -355,7 +370,8 @@ defmodule BlockchainApp.Mcp do
           product_id: product_id,
           product_uid: product_uid,
           limit: limit,
-          offset: offset
+          offset: offset,
+          testnet: env_flag(ctx)
         })
 
       {:ok,
@@ -368,9 +384,9 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("get_product", args, _ctx) do
+  defp apply_tool("get_product", args, ctx) do
     with {:ok, identifier} <- required_identifier(args, ["product_uid", "product_id", "id"]),
-         %{} = row <- find_product_row(identifier) do
+         %{} = row <- find_product_row(identifier, env_flag(ctx)) do
       {:ok, %{product: serialize_product(row.product, row)}}
     else
       {:error, :missing_identifier} ->
@@ -384,12 +400,18 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("product_transactions", args, _ctx) do
+  defp apply_tool("product_transactions", args, ctx) do
     with {:ok, identifier} <- required_identifier(args, ["product_uid", "product_id", "id"]),
-         {:ok, product} <- find_product(identifier),
+         {:ok, product} <- find_product(identifier, env_flag(ctx)),
          {:ok, limit} <- limit_arg(args),
          {:ok, offset} <- offset_arg(args) do
-      rows = query_transactions(%{product_id: product.id, limit: limit, offset: offset})
+      rows =
+        query_transactions(%{
+          product_id: product.id,
+          limit: limit,
+          offset: offset,
+          testnet: env_flag(ctx)
+        })
 
       {:ok,
        %{
@@ -406,9 +428,17 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp apply_tool("list_networks", _args, _ctx) do
+  defp apply_tool("list_networks", _args, ctx) do
+    query = from(n in Network, order_by: n.name)
+
+    query =
+      case env_flag(ctx) do
+        nil -> query
+        flag -> where(query, [n], n.testnet == ^flag)
+      end
+
     networks =
-      from(n in Network, order_by: n.name)
+      query
       |> Repo.all()
       |> Enum.map(fn network ->
         %{id: network.id, name: network.name, testnet: network.testnet, icon: network.icon}
@@ -417,7 +447,7 @@ defmodule BlockchainApp.Mcp do
     {:ok, %{networks: networks}}
   end
 
-  defp apply_tool("list_currencies", args, _ctx) do
+  defp apply_tool("list_currencies", args, ctx) do
     with {:ok, network_id} <- optional_filter_id(args, "network_id") do
       query = from(c in Currency, order_by: [c.network_id, c.symbol])
 
@@ -426,6 +456,17 @@ defmodule BlockchainApp.Mcp do
           where(query, [c], c.network_id == ^network_id)
         else
           query
+        end
+
+      query =
+        case env_flag(ctx) do
+          nil ->
+            query
+
+          flag ->
+            query
+            |> join(:inner, [c], n in Network, on: c.network_id == n.id)
+            |> where([c, n], n.testnet == ^flag)
         end
 
       currencies = Repo.all(query)
@@ -468,27 +509,156 @@ defmodule BlockchainApp.Mcp do
   end
 
   # ------------------------------------------------------------------
-  # Payment creation
+  # Project management
   # ------------------------------------------------------------------
 
-  defp apply_tool("create_payment", args, _ctx) do
-    required = ["project_uid", "amount", "currency"]
-    missing = Enum.filter(required, &(args[&1] in [nil, ""]))
+  @project_update_fields ~w(project_name description merchant_url min_amount
+                            max_amount goal current_amount finalization_time
+                            is_active routing_settings)
+
+  defp apply_tool("create_project", args, ctx) do
+    required = [
+      "project_name",
+      "currency_symbol",
+      "network_id",
+      "wallet_address",
+      "min_amount",
+      "max_amount"
+    ]
+
+    missing = Enum.filter(required, &(arg(args, &1) in [nil, ""]))
 
     if missing != [] do
       {:error, %{error: "missing_fields", missing: missing}}
     else
-      case Payments.create_payment(args) do
-        {:ok, %{transaction: tx, frontend_link: frontend_link}} ->
-          {:ok,
-           %{
-             transaction: serialize_transaction(tx, %{}),
-             frontend_link: frontend_link
-           }}
+      with {:ok, network_id} <- optional_filter_id(args, "network_id"),
+           %Network{} = network <- Repo.get(Network, network_id),
+           :ok <- ensure_network_env(network, ctx),
+           {:ok, currency} <- active_currency(arg(args, "currency_symbol"), network_id),
+           :ok <- validate_currency_network(currency, network_id),
+           {:ok, wallet_address} <- required_string(args, "wallet_address"),
+           {:ok, finalization_time} <- optional_int(args, "finalization_time"),
+           {:ok, is_active} <- optional_bool(args, "is_active"),
+           :ok <- authorize_project_wallet(ctx, wallet_address),
+           {:ok, secret_key} <- {:ok, :crypto.strong_rand_bytes(32)} do
+        result =
+          Repo.transaction(fn ->
+            case Repo.insert(
+                   Wallet.changeset(%Wallet{}, %{"address" => wallet_address}),
+                   on_conflict: :nothing
+                 ) do
+              {:ok, _wallet} ->
+                :ok
 
-        {:error, reason} ->
-          {:error, %{error: "payment_create_failed", detail: inspect(reason)}}
+              {:error, changeset} ->
+                Repo.rollback({:error, changeset})
+            end
+
+            project_params = %{
+              project_name: arg(args, "project_name"),
+              description: arg(args, "description"),
+              currency_symbol: currency.symbol,
+              wallet_address: wallet_address,
+              network_id: network_id,
+              merchant_url: arg(args, "merchant_url"),
+              min_amount: amount_value(arg(args, "min_amount")),
+              max_amount: amount_value(arg(args, "max_amount")),
+              finalization_time: finalization_time || 1800,
+              goal: amount_value(arg(args, "goal")),
+              current_amount: amount_value(arg(args, "current_amount") || 0),
+              secret_key: secret_key,
+              is_active: is_active != false,
+              routing_settings: arg(args, "routing_settings")
+            }
+
+            case Repo.insert(Project.changeset(%Project{}, project_params)) do
+              {:ok, project} -> Repo.get(Project, project.id)
+              {:error, changeset} -> Repo.rollback({:error, changeset})
+            end
+          end)
+
+        case result do
+          {:ok, project} ->
+            project = Repo.preload(project, :network)
+
+            {:ok,
+             %{
+               project: serialize_project(project, %{network: project.network}),
+               secret_key: Base.encode16(secret_key)
+             }}
+
+          {:error, {:error, changeset}} ->
+            {:error, %{error: "validation_error", errors: translate_errors(changeset)}}
+
+          {:error, reason} ->
+            {:error, %{error: "project_create_failed", detail: inspect(reason)}}
+        end
+      else
+        {:error, payload} ->
+          {:error, payload}
+
+        nil ->
+          {:error, %{error: "network_or_currency_not_found"}}
+
+        other ->
+          {:error, invalid_args("Invalid arguments: #{inspect(other)}")}
       end
+    end
+  end
+
+  defp apply_tool("update_project", args, ctx) do
+    with {:ok, identifier} <- required_identifier(args, ["project_uid", "project_id"]),
+         {:ok, project} <- find_project(identifier),
+         :ok <- ensure_project_env(project, ctx),
+         :ok <- authorize_project(ctx, project),
+         {:ok, update_params} <- project_update_params(project, args, ctx) do
+      project = Repo.preload(project, :network)
+
+      case Repo.update(Project.changeset(project, update_params)) do
+        {:ok, updated} ->
+          updated = Repo.preload(updated, :network)
+          {:ok, %{project: serialize_project(updated, %{network: updated.network})}}
+
+        {:error, changeset} ->
+          {:error, %{error: "validation_error", errors: translate_errors(changeset)}}
+      end
+    else
+      {:error, :missing_identifier} ->
+        {:error, invalid_args("Provide project_uid or project_id")}
+
+      {:error, payload} ->
+        {:error, payload}
+    end
+  end
+
+  # ------------------------------------------------------------------
+  # Payment creation
+  # ------------------------------------------------------------------
+
+  defp apply_tool("create_payment", args, ctx) do
+    required = ["project_uid", "amount", "currency"]
+    missing = Enum.filter(required, &(args[&1] in [nil, ""]))
+
+    cond do
+      missing != [] ->
+        {:error, %{error: "missing_fields", missing: missing}}
+
+      true ->
+        with :ok <- ensure_payment_env(args, ctx) do
+          case Payments.create_payment(args) do
+            {:ok, %{transaction: tx, frontend_link: frontend_link}} ->
+              {:ok,
+               %{
+                 transaction: serialize_transaction(tx, %{}),
+                 frontend_link: frontend_link
+               }}
+
+            {:error, reason} ->
+              {:error, %{error: "payment_create_failed", detail: inspect(reason)}}
+          end
+        else
+          {:error, payload} -> {:error, payload}
+        end
     end
   end
 
@@ -562,6 +732,7 @@ defmodule BlockchainApp.Mcp do
             ilike(t.from_address, ^pattern)
         )
       end)
+      |> maybe_network_env(Map.get(filters, :testnet))
 
     from([tx: t, network: n, project: p, service: s, product: pr, currency: c] in filtered,
       order_by: [desc: t.event_timestamp, desc: t.id],
@@ -605,8 +776,8 @@ defmodule BlockchainApp.Mcp do
     )
   end
 
-  defp find_transaction_row(id) do
-    query_transactions(%{id: id, limit: 1, offset: 0}) |> List.first()
+  defp find_transaction_row(id, testnet) do
+    query_transactions(%{id: id, limit: 1, offset: 0, testnet: testnet}) |> List.first()
   end
 
   # ------------------------------------------------------------------
@@ -624,6 +795,7 @@ defmodule BlockchainApp.Mcp do
       |> eq_service(:is_active, Map.get(filters, :is_active))
       |> eq_service(:id, Map.get(filters, :service_id))
       |> eq_service(:service_uid, Map.get(filters, :service_uid))
+      |> maybe_network_env(Map.get(filters, :testnet))
 
     from([service: s, project: p, network: n, currency: c] in filtered,
       order_by: [desc: s.created_at, desc: s.id],
@@ -656,9 +828,11 @@ defmodule BlockchainApp.Mcp do
     )
   end
 
-  defp find_service_row(identifier) do
+  defp find_service_row(identifier, testnet) do
     {:ok, filters} = service_lookup_filters(identifier)
-    query_services(Map.merge(filters, %{limit: 1, offset: 0})) |> List.first()
+
+    query_services(Map.merge(filters, %{limit: 1, offset: 0, testnet: testnet}))
+    |> List.first()
   end
 
   defp query_products(filters) do
@@ -672,6 +846,7 @@ defmodule BlockchainApp.Mcp do
       |> eq_product(:is_active, Map.get(filters, :is_active))
       |> eq_product(:id, Map.get(filters, :product_id))
       |> eq_product(:product_uid, Map.get(filters, :product_uid))
+      |> maybe_network_env(Map.get(filters, :testnet))
 
     from([product: p, project: pr, network: n, currency: c] in filtered,
       order_by: [desc: p.created_at, desc: p.id],
@@ -704,9 +879,11 @@ defmodule BlockchainApp.Mcp do
     )
   end
 
-  defp find_product_row(identifier) do
+  defp find_product_row(identifier, testnet) do
     {:ok, filters} = product_lookup_filters(identifier)
-    query_products(Map.merge(filters, %{limit: 1, offset: 0})) |> List.first()
+
+    query_products(Map.merge(filters, %{limit: 1, offset: 0, testnet: testnet}))
+    |> List.first()
   end
 
   # ------------------------------------------------------------------
@@ -749,10 +926,10 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp find_service(identifier) do
+  defp find_service(identifier, testnet) do
     {:ok, filters} = service_lookup_filters(identifier)
 
-    case query_services(Map.merge(filters, %{limit: 1, offset: 0})) do
+    case query_services(Map.merge(filters, %{limit: 1, offset: 0, testnet: testnet})) do
       [%{service: service} | _] -> {:ok, service}
       [] -> {:error, %{error: "service_not_found"}}
     end
@@ -767,10 +944,10 @@ defmodule BlockchainApp.Mcp do
     end
   end
 
-  defp find_product(identifier) do
+  defp find_product(identifier, testnet) do
     {:ok, filters} = product_lookup_filters(identifier)
 
-    case query_products(Map.merge(filters, %{limit: 1, offset: 0})) do
+    case query_products(Map.merge(filters, %{limit: 1, offset: 0, testnet: testnet})) do
       [%{product: product} | _] -> {:ok, product}
       [] -> {:error, %{error: "product_not_found"}}
     end
@@ -942,7 +1119,7 @@ defmodule BlockchainApp.Mcp do
   defp resolve_service_id(args) do
     cond do
       present?(arg(args, "service_uid")) ->
-        case find_service(arg(args, "service_uid")) do
+        case find_service(arg(args, "service_uid"), nil) do
           {:ok, service} -> {:ok, service.id}
           {:error, payload} -> {:error, payload}
         end
@@ -960,7 +1137,7 @@ defmodule BlockchainApp.Mcp do
   defp resolve_product_id(args) do
     cond do
       present?(arg(args, "product_uid")) ->
-        case find_product(arg(args, "product_uid")) do
+        case find_product(arg(args, "product_uid"), nil) do
           {:ok, product} -> {:ok, product.id}
           {:error, payload} -> {:error, payload}
         end
@@ -1038,6 +1215,75 @@ defmodule BlockchainApp.Mcp do
   defp maybe_where(query, nil, _fun), do: query
   defp maybe_where(query, value, fun), do: fun.(query, value)
 
+  # Environment scoping: ctx.testnet is true/false on the /mcp/testnet and
+  # /mcp/mainnet endpoints, nil on the unrestricted /mcp endpoint. Every query
+  # below joins Network under the :network binding.
+  defp env_flag(ctx), do: Map.get(ctx, :testnet)
+
+  defp maybe_network_env(query, nil), do: query
+  defp maybe_network_env(query, flag), do: where(query, [network: n], n.testnet == ^flag)
+
+  # On environment-scoped endpoints the payment's project must belong to that
+  # environment; the unrestricted endpoint keeps the legacy lookup errors.
+  defp ensure_payment_env(args, ctx) do
+    case env_flag(ctx) do
+      nil ->
+        :ok
+
+      _flag ->
+        case find_project(arg(args, "project_uid")) do
+          {:ok, project} -> ensure_project_env(project, ctx)
+          {:error, payload} -> {:error, payload}
+        end
+    end
+  end
+
+  defp ensure_project_env(project, ctx) do
+    case env_flag(ctx) do
+      nil ->
+        :ok
+
+      flag ->
+        project = Repo.preload(project, :network)
+
+        if project.network != nil and project.network.testnet == flag do
+          :ok
+        else
+          {:error, %{error: "project_not_found"}}
+        end
+    end
+  end
+
+  defp ensure_network_env(network, ctx) do
+    case env_flag(ctx) do
+      nil ->
+        :ok
+
+      flag ->
+        if network.testnet == flag do
+          :ok
+        else
+          {:error, %{error: "network_env_mismatch"}}
+        end
+    end
+  end
+
+  defp ensure_tx_env(tx, ctx) do
+    case env_flag(ctx) do
+      nil ->
+        :ok
+
+      flag ->
+        tx = Repo.preload(tx, :network)
+
+        if tx.network != nil and tx.network.testnet == flag do
+          :ok
+        else
+          {:error, %{error: "transaction_not_found"}}
+        end
+    end
+  end
+
   defp parse_period(period, now) do
     case period && String.downcase(period) do
       "1h" -> {now - 60 * 60, now}
@@ -1051,6 +1297,194 @@ defmodule BlockchainApp.Mcp do
   end
 
   defp invalid_args(message), do: %{error: "invalid_arguments", message: message}
+
+  # ------------------------------------------------------------------
+  # Project write helpers
+  # ------------------------------------------------------------------
+
+  defp optional_int(args, key) do
+    case arg(args, key) do
+      nil ->
+        {:ok, nil}
+
+      value when is_integer(value) ->
+        {:ok, value}
+
+      value when is_binary(value) ->
+        case Integer.parse(value) do
+          {n, ""} -> {:ok, n}
+          _ -> {:error, invalid_args("Invalid #{key}")}
+        end
+
+      _ ->
+        {:error, invalid_args("Invalid #{key}")}
+    end
+  end
+
+  # JSON numbers may arrive as floats; Ecto's :decimal cast rejects them, so
+  # normalize to a decimal-parseable string.
+  defp amount_value(value) when is_float(value),
+    do: :erlang.float_to_binary(value, [:short])
+
+  defp amount_value(value), do: value
+
+  defp active_currency(symbol_raw, network_id) do
+    symbol = normalize_symbol(symbol_raw)
+
+    case symbol && find_currency(symbol, network_id) do
+      nil ->
+        {:error, %{error: "network_or_currency_not_found"}}
+
+      %Currency{is_active: false} ->
+        {:error, %{error: "network_or_currency_not_found"}}
+
+      %Currency{} = currency ->
+        {:ok, currency}
+    end
+  end
+
+  # Prefer the currency pinned to the network; fall back to a symbol-only
+  # match so callers can still report currency_network_mismatch.
+  defp find_currency(symbol, network_id) do
+    Repo.get_by(Currency, symbol: symbol, network_id: network_id) ||
+      currency_by_symbol(symbol)
+  end
+
+  defp currency_by_symbol(symbol) do
+    case Repo.all(from(c in Currency, where: c.symbol == ^symbol)) do
+      [currency] -> currency
+      _ -> nil
+    end
+  end
+
+  defp normalize_symbol(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp normalize_symbol(_), do: nil
+
+  defp validate_currency_network(%Currency{} = currency, network_id) do
+    if currency.network_id == network_id do
+      :ok
+    else
+      {:error, %{error: "currency_network_mismatch", currency: currency.symbol}}
+    end
+  end
+
+  # Non-admin callers may only manage projects for their own verified wallet;
+  # admins (full mask) may manage any project — same rule as the REST API.
+  defp authorize_project_wallet(ctx, wallet_address) do
+    if Permissions.admin?(ctx.mask) or TonAddress.equal?(ctx.wallet, wallet_address) do
+      :ok
+    else
+      {:error, %{error: "wallet_not_authorized"}}
+    end
+  end
+
+  defp authorize_project(ctx, %Project{wallet_address: owner}) do
+    if Permissions.admin?(ctx.mask) or TonAddress.equal?(ctx.wallet, owner) do
+      :ok
+    else
+      {:error, %{error: "wallet_not_authorized"}}
+    end
+  end
+
+  defp project_update_params(%Project{} = project, args, ctx) do
+    network_requested? = present?(arg(args, "network_id"))
+    currency_requested? = present?(arg(args, "currency_symbol"))
+
+    with {:ok, network_id} <-
+           target_network_id(project, arg(args, "network_id"), network_requested?, ctx),
+         {:ok, currency} <-
+           target_currency(
+             project,
+             arg(args, "currency_symbol"),
+             network_id,
+             network_requested?,
+             currency_requested?
+           ) do
+      params =
+        for field <- @project_update_fields,
+            Map.has_key?(args, field),
+            into: %{} do
+          {String.to_existing_atom(field), amount_value(arg(args, field))}
+        end
+
+      params =
+        if network_requested?, do: Map.put(params, :network_id, network_id), else: params
+
+      params =
+        if currency, do: Map.put(params, :currency_symbol, currency.symbol), else: params
+
+      if map_size(params) == 0 do
+        {:error, %{error: "no_fields_to_update"}}
+      else
+        {:ok, params}
+      end
+    end
+  end
+
+  defp target_network_id(%Project{} = project, _value, false, _ctx),
+    do: {:ok, project.network_id}
+
+  defp target_network_id(%Project{} = _project, value, true, ctx) do
+    with {:ok, network_id} <- optional_filter_id(%{"network_id" => value}, "network_id") do
+      case Repo.get(Network, network_id) do
+        %Network{} = network ->
+          case ensure_network_env(network, ctx) do
+            :ok -> {:ok, network_id}
+            {:error, payload} -> {:error, payload}
+          end
+
+        nil ->
+          {:error, %{error: "network_not_found"}}
+      end
+    end
+  end
+
+  defp target_currency(_project, value, network_id, _net_req?, true) do
+    symbol = normalize_symbol(value)
+
+    case symbol && find_currency(symbol, network_id) do
+      nil ->
+        {:error, %{error: "unknown_currency", currency: value}}
+
+      %Currency{is_active: false} ->
+        {:error, %{error: "inactive_currency", currency: symbol}}
+
+      %Currency{} = currency ->
+        case validate_currency_network(currency, network_id) do
+          :ok -> {:ok, currency}
+          {:error, payload} -> {:error, payload}
+        end
+    end
+  end
+
+  defp target_currency(%Project{} = project, _value, network_id, true, false) do
+    case find_currency(project.currency_symbol, network_id) do
+      nil ->
+        {:error, %{error: "unknown_currency", currency: project.currency_symbol}}
+
+      %Currency{} = currency ->
+        case validate_currency_network(currency, network_id) do
+          :ok -> {:ok, currency}
+          {:error, payload} -> {:error, payload}
+        end
+    end
+  end
+
+  defp target_currency(_project, _value, _network_id, false, false), do: {:ok, nil}
+
+  defp translate_errors(changeset) do
+    Ecto.Changeset.traverse_errors(changeset, fn {msg, opts} ->
+      Enum.reduce(opts, msg, fn {key, value}, acc ->
+        String.replace(acc, "%{#{key}}", to_string(value))
+      end)
+    end)
+  end
 
   # ------------------------------------------------------------------
   # Serializers
@@ -1480,6 +1914,67 @@ defmodule BlockchainApp.Mcp do
             is_active: %{type: "boolean"},
             limit: %{type: "integer", minimum: 1, maximum: 100},
             offset: %{type: "integer", minimum: 0}
+          },
+          additionalProperties: false
+        }
+      },
+      %{
+        name: "create_project",
+        permission: {:projects, :create},
+        read_only: false,
+        description:
+          "Creates a payment project for a merchant wallet. Requires project_name, wallet_address, currency_symbol, network_id, min_amount and max_amount; optional description, merchant_url, finalization_time (default 1800), goal, current_amount, is_active and routing_settings. Returns the project and its secret_key, shown only once. Non-admin callers may only create projects for their own wallet.",
+        input_schema: %{
+          type: "object",
+          properties: %{
+            project_name: %{type: "string"},
+            description: %{type: "string"},
+            wallet_address: %{type: "string"},
+            currency_symbol: %{type: "string", description: "Currency symbol on the target network, e.g. USDT"},
+            network_id: %{type: "integer"},
+            merchant_url: %{type: "string"},
+            min_amount: %{type: ["string", "number"]},
+            max_amount: %{type: ["string", "number"]},
+            finalization_time: %{type: "integer", description: "Seconds, default 1800"},
+            goal: %{type: ["string", "number"]},
+            current_amount: %{type: ["string", "number"]},
+            is_active: %{type: "boolean"},
+            routing_settings: %{type: "object"}
+          },
+          required: [
+            "project_name",
+            "wallet_address",
+            "currency_symbol",
+            "network_id",
+            "min_amount",
+            "max_amount"
+          ],
+          additionalProperties: false
+        }
+      },
+      %{
+        name: "update_project",
+        permission: {:projects, :update},
+        read_only: false,
+        description:
+          "Updates project settings. Identify the project by project_uid or project_id; updatable fields: project_name, description, merchant_url, network_id, currency_symbol, min_amount, max_amount, finalization_time, goal, current_amount, is_active, routing_settings. Changing network_id or currency_symbol revalidates the currency against the target network. Non-admin callers may only update their own projects.",
+        input_schema: %{
+          type: "object",
+          properties: %{
+            project_uid: %{type: "string"},
+            project_id: %{type: "integer"},
+            project_name: %{type: "string"},
+            description: %{type: "string"},
+            merchant_url: %{type: "string"},
+            network_id: %{type: "integer"},
+            currency_symbol: %{type: "string"},
+            min_amount: %{type: ["string", "number"]},
+            max_amount: %{type: ["string", "number"]},
+            finalization_time: %{type: "integer"},
+            goal: %{type: ["string", "number"]},
+            current_amount: %{type: ["string", "number"]},
+            is_active: %{type: "boolean"},
+            routing_settings: %{type: "object"}
           },
           additionalProperties: false
         }

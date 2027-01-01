@@ -41,6 +41,21 @@ defmodule BlockchainApp.Admin.Database do
     end
   end
 
+  @doc """
+  Validate and test new database settings without applying them.
+
+  Accepts the same attrs as `update_database_settings/1`. Returns
+  `{:ok, :connected}` or `{:error, reason}`.
+  """
+  def test_settings(attrs) when is_map(attrs) or is_list(attrs) do
+    attrs = normalize_keys(attrs)
+
+    with {:ok, opts} <- build_opts(attrs),
+         :ok <- test_connection(opts) do
+      {:ok, :connected}
+    end
+  end
+
   defp normalize_keys(attrs) do
     attrs
     |> Map.new()

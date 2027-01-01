@@ -88,12 +88,12 @@ export function getAuthToken() {
   return readSession()?.token ?? null;
 }
 
-export function markWalletAuthed(address, _token = null) {
+export function markWalletAuthed(address, token = null) {
   if (typeof window === "undefined" || !address) return;
   try {
     window.localStorage.setItem(
       AUTH_STORAGE_KEY,
-      JSON.stringify({ address, token: null }),
+      JSON.stringify({ address, token: token ?? null }),
     );
   } catch {}
 }

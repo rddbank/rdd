@@ -4,6 +4,7 @@ import { ShieldAlert } from "lucide-react";
 import PageReveal from "@/components/page-reveal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  AISettings,
   ApiKeys,
   DatabaseSettings,
   McpServer,
@@ -54,6 +55,7 @@ export default function AdminPage() {
     can("users", "delete");
   const showMcp =
     admin || PERMISSION_RESOURCES.some((resource) => can(resource, "read"));
+  const showAi = can("settings", "read") || can("settings", "update");
 
   const defaultTab = showDatabase
     ? "platform"
@@ -87,6 +89,9 @@ export default function AdminPage() {
           )}
           {showMcp && (
             <TabsTrigger value="mcp">{t("admin.mcp.title")}</TabsTrigger>
+          )}
+          {showAi && (
+            <TabsTrigger value="ai">{t("admin.ai.title")}</TabsTrigger>
           )}
         </TabsList>
 
@@ -122,6 +127,11 @@ export default function AdminPage() {
           {showMcp && (
             <TabsContent value="mcp" className="mt-0">
               <McpServer />
+            </TabsContent>
+          )}
+          {showAi && (
+            <TabsContent value="ai" className="mt-0">
+              <AISettings canUpdate={can("settings", "update")} />
             </TabsContent>
           )}
         </div>

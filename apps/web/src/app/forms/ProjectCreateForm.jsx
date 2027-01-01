@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslations } from "@/src/hooks/useTranslations";
+import { useTestnet } from "@/src/lib/environment";
 
 export default function ProjectCreateForm({
   wallet,
@@ -23,6 +24,7 @@ export default function ProjectCreateForm({
   onOpenChange,
 }) {
   const { t } = useTranslations();
+  const testnet = useTestnet();
 
   const [projectName, setProjectName] = useState("");
   const [description, setDescription] = useState("");
@@ -49,7 +51,7 @@ export default function ProjectCreateForm({
       setError(null);
 
       try {
-        const res = await fetch(`${apiUrl}/api/networks`);
+        const res = await fetch(`${apiUrl}/api/networks?testnet=${testnet}`);
         const data = await res.json();
 
         if (!res.ok) {
@@ -71,7 +73,7 @@ export default function ProjectCreateForm({
     }
 
     if (apiUrl) loadNetworks();
-  }, [apiUrl]);
+  }, [apiUrl, testnet]);
 
   useEffect(() => {
     async function loadCurrencies(id) {

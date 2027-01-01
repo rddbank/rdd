@@ -2,6 +2,7 @@ defmodule BlockchainAppWeb.ProjectsControllerTest do
   use BlockchainApp.ConnCase, async: true
 
   alias BlockchainApp.Admin
+  alias BlockchainApp.Admin.Permissions
   alias BlockchainApp.Wallets.Wallet
 
   setup do
@@ -210,6 +211,20 @@ defmodule BlockchainAppWeb.ProjectsControllerTest do
       assert body["status"] == "ok"
       assert Enum.any?(body["networks"], &(&1["name"] == n.name))
     end
+
+    test "filters networks by testnet param", %{conn: conn, network: n} do
+      insert_network(%{"name" => "Ethereum", "testnet" => false})
+
+      conn = get(conn, ~p"/networks?testnet=true")
+      body = json_response(conn, 200)
+      assert Enum.all?(body["networks"], &(&1["testnet"] == true))
+      assert Enum.any?(body["networks"], &(&1["id"] == n.id))
+
+      conn = get(conn, ~p"/networks?testnet=false")
+      body = json_response(conn, 200)
+      assert Enum.all?(body["networks"], &(&1["testnet"] == false))
+      refute Enum.any?(body["networks"], &(&1["id"] == n.id))
+    end
   end
 
   describe "GET /networks/:network_id/currencies" do
@@ -281,8 +296,18 @@ defmodule BlockchainAppWeb.ProjectsControllerTest do
       assert Decimal.equal?(Decimal.new(to_string(amount)), Decimal.new("5"))
     end
 
-    test "returns empty list for unknown wallet", %{conn: conn} do
-      conn = get(conn, "/projects/wallet/0:#{String.duplicate("00", 32)}")
+    test "returns empty list for a non-admin wallet without projects", %{conn: conn} do
+      {:ok, _} =
+        Admin.create_user(%{
+          wallet_address: other_ton_address(),
+          permissions: Permissions.bit(:projects, :read)
+        })
+
+      conn =
+        conn
+        |> with_wallet(other_ton_address())
+        |> get("/projects/wallet/#{other_ton_address()}")
+
       assert json_response(conn, 200)["projects"] == []
     end
 
@@ -290,6 +315,84 @@ defmodule BlockchainAppWeb.ProjectsControllerTest do
       conn = get(conn, "/projects/wallet/#{project.wallet_address}?period=all")
       body = json_response(conn, 200)
       assert body["period"] == "all"
+    end
+
+    test "filters projects by network environment", %{conn: conn, project: project} do
+      mainnet_network = insert_network(%{"name" => "TON", "testnet" => false})
+      mainnet_currency = insert_currency(network: mainnet_network)
+
+      mainnet_project =
+        insert_project(%{
+          "wallet_address" => project.wallet_address,
+          "network" => mainnet_network,
+          "currency" => mainnet_currency
+        })
+
+      conn = get(conn, "/projects/wallet/#{project.wallet_address}?testnet=true")
+      body = json_response(conn, 200)
+
+      assert Enum.map(body["projects"], & &1["project_uid"]) == [
+               project.project_uid
+             ]
+
+      conn = get(conn, "/projects/wallet/#{project.wallet_address}?testnet=false")
+      body = json_response(conn, 200)
+
+      assert Enum.map(body["projects"], & &1["project_uid"]) == [
+               mainnet_project.project_uid
+             ]
+    end
+
+    test "admin caller sees projects across all wallets", %{
+      conn: conn,
+      project: project,
+      network: n,
+      currency: c
+    } do
+      other_project =
+        insert_project(%{
+          "wallet_address" => other_ton_address(),
+          "network" => n,
+          "currency" => c
+        })
+
+      conn = get(conn, "/projects/wallet/#{ton_address()}?period=all")
+      body = json_response(conn, 200)
+      uids = Enum.map(body["projects"], & &1["project_uid"])
+
+      assert project.project_uid in uids
+      assert other_project.project_uid in uids
+    end
+
+    test "non-admin caller only sees their own wallet's projects", %{
+      conn: conn,
+      project: project,
+      network: n,
+      currency: c
+    } do
+      {:ok, _} =
+        Admin.create_user(%{
+          wallet_address: ton_address(),
+          permissions: Permissions.bit(:projects, :read)
+        })
+
+      other_project =
+        insert_project(%{
+          "wallet_address" => other_ton_address(),
+          "network" => n,
+          "currency" => c
+        })
+
+      conn =
+        conn
+        |> with_wallet(ton_address())
+        |> get("/projects/wallet/#{other_ton_address()}?period=all")
+
+      body = json_response(conn, 200)
+      uids = Enum.map(body["projects"], & &1["project_uid"])
+
+      assert project.project_uid in uids
+      refute other_project.project_uid in uids
     end
   end
 

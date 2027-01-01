@@ -18,6 +18,12 @@ config :blockchain_app, :domain, url: domain_url
 # "<domain>/pay"). Set PAY_URL when the dapp is served from another origin.
 config :blockchain_app, :pay_url, System.get_env("PAY_URL")
 
+# AI assistant settings (OpenAI-compatible endpoint). Env vars provide the
+# defaults; the admin dashboard override file wins when present.
+config :blockchain_app, :ai_base_url, System.get_env("AI_BASE_URL")
+config :blockchain_app, :ai_api_key, System.get_env("AI_API_KEY")
+config :blockchain_app, :ai_model, System.get_env("AI_MODEL")
+
 # TON Proof validation settings
 # 10 minutes in seconds
 config :blockchain_app, :ton_proof_max_age, 600
@@ -152,6 +158,46 @@ unless config_env() == :test do
 
     if is_binary(platform_ton_domain) and platform_ton_domain != "" do
       config :blockchain_app, :ton_proof_domain, platform_ton_domain
+    end
+  end
+
+  # Apply admin-saved AI settings (priv/ai_settings.json); env vars provide
+  # the defaults below and the file wins when present.
+  ai_path = Path.join(:code.priv_dir(:blockchain_app), "ai_settings.json")
+
+  if File.exists?(ai_path) do
+    ai = ai_path |> File.read!() |> Jason.decode!()
+
+    if is_binary(ai["base_url"]) and ai["base_url"] != "" do
+      config :blockchain_app, :ai_base_url, ai["base_url"]
+    end
+
+    if is_binary(ai["api_key"]) and ai["api_key"] != "" do
+      config :blockchain_app, :ai_api_key, ai["api_key"]
+    end
+
+    if is_binary(ai["model"]) and ai["model"] != "" do
+      config :blockchain_app, :ai_model, ai["model"]
+    end
+
+    if is_binary(ai["provider"]) and ai["provider"] != "" do
+      config :blockchain_app, :ai_provider, ai["provider"]
+    end
+
+    if is_number(ai["temperature"]) do
+      config :blockchain_app, :ai_temperature, ai["temperature"] * 1.0
+    end
+
+    if is_integer(ai["max_tokens"]) do
+      config :blockchain_app, :ai_max_tokens, ai["max_tokens"]
+    end
+
+    if is_binary(ai["custom_instructions"]) and ai["custom_instructions"] != "" do
+      config :blockchain_app, :ai_custom_instructions, ai["custom_instructions"]
+    end
+
+    if is_map(ai["extra_headers"]) do
+      config :blockchain_app, :ai_extra_headers, ai["extra_headers"]
     end
   end
 end

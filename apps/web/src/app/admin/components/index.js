@@ -1,3 +1,4 @@
+export { AISettings } from "./AISettings";
 export { ApiKeys } from "./ApiKeys";
 export { DatabaseSettings } from "./DatabaseSettings";
 export { McpServer } from "./McpServer";

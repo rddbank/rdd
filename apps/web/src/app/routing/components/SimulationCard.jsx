@@ -31,7 +31,12 @@ import {
 import RouteTree from "@/src/app/routing/components/RouteTree";
 import { useTranslations } from "@/src/hooks/useTranslations";
 import { MOCKS_ENABLED } from "@/src/lib/mock/config";
-import { hopProvider, providersForHop, swapsForNetwork } from "@/src/lib/swaps";
+import {
+  hopProvider,
+  isCrossNetwork,
+  providersForHop,
+  swapsForNetwork,
+} from "@/src/lib/swaps";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -90,6 +95,7 @@ export default function SimulationCard({
   payouts,
   rates,
   disabledSwaps = {},
+  venueParams = {},
   projectUid,
 }) {
   const { t } = useTranslations();
@@ -97,7 +103,6 @@ export default function SimulationCard({
   const [amountInput, setAmountInput] = useState("");
   const [source, setSource] = useState("");
   const [payout, setPayout] = useState("");
-  const [commissionInput, setCommissionInput] = useState("1");
   const [vias, setVias] = useState([]);
   const viaId = useRef(0);
 
@@ -117,6 +122,20 @@ export default function SimulationCard({
       return providers.some((provider) => !off.includes(provider));
     },
     [disabledSwaps],
+  );
+
+  // Per-hop commission comes from the venue's fee parameter in the routing
+  // settings; venues without a configured fee charge nothing.
+  const hopFeePct = useCallback(
+    (from, to) => {
+      const providers = providersForHop(from, to);
+      const provider = hopProvider(from.key, to.key, providers);
+      if (!provider) return 0;
+      const scope = isCrossNetwork(from, to) ? "cross" : String(to.networkId);
+      const fee = venueParams?.[scope]?.[provider]?.fee;
+      return Number.isFinite(fee) ? fee : 0;
+    },
+    [venueParams],
   );
 
   // A hop is possible when both endpoint networks allow swaps and the venue
@@ -170,13 +189,7 @@ export default function SimulationCard({
   }, [sourcePair, vias, payoutPair, pairsByKey, viaAllowed]);
 
   const amount = Number(amountInput.replace(",", "."));
-  const commission = Number(commissionInput.replace(",", "."));
-  const amountValid =
-    Number.isFinite(amount) &&
-    amount > 0 &&
-    Number.isFinite(commission) &&
-    commission >= 0 &&
-    commission <= 100;
+  const amountValid = Number.isFinite(amount) && amount > 0;
   const canSimulate = amountValid && routePairs.length >= 2;
 
   const localHops = useMemo(() => {
@@ -205,7 +218,7 @@ export default function SimulationCard({
       }
 
       const usdIn = current * rateFrom;
-      const commissionUsd = (usdIn * commission) / 100;
+      const commissionUsd = (usdIn * hopFeePct(from, to)) / 100;
       const amountOut = (usdIn - commissionUsd) / rateTo;
 
       result.push({
@@ -222,7 +235,7 @@ export default function SimulationCard({
     }
 
     return result;
-  }, [canSimulate, routePairs, rates, amount, commission, canSwap]);
+  }, [canSimulate, routePairs, rates, amount, hopFeePct, canSwap]);
 
   // In API mode the backend re-validates the route and resolves the venue
   // per hop; the local computation stays as a fallback (and for mock mode).
@@ -245,7 +258,7 @@ export default function SimulationCard({
           to: route[route.length - 1],
           via,
           amount: amountInput,
-          commission: commissionInput,
+          venue_params: venueParams || {},
           rates,
         }),
         signal: controller.signal,
@@ -263,14 +276,7 @@ export default function SimulationCard({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [
-    routePairs,
-    canSimulate,
-    projectUid,
-    amountInput,
-    commissionInput,
-    rates,
-  ]);
+  }, [routePairs, canSimulate, projectUid, amountInput, venueParams, rates]);
 
   const hops = serverHops ?? localHops;
 
@@ -329,7 +335,7 @@ export default function SimulationCard({
         <CardDescription>{t("routing.simHint")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">
               {t("routing.simAmount")}
@@ -362,16 +368,6 @@ export default function SimulationCard({
               payoutPairs,
               t("routing.simPayout"),
             )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">
-              {t("routing.simCommission")}
-            </span>
-            <Input
-              inputMode="decimal"
-              value={commissionInput}
-              onChange={(event) => setCommissionInput(event.target.value)}
-            />
           </div>
         </div>
 
@@ -437,6 +433,10 @@ export default function SimulationCard({
           routePairs={routePairs}
           canSwap={canSwap}
           disabledSwaps={disabledSwaps}
+          venueParams={venueParams}
+          hops={hops}
+          onPickInput={setSource}
+          onPickOutput={setPayout}
         />
 
         {!amountValid ? (

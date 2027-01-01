@@ -22,7 +22,7 @@ config :blockchain_app, BlockchainAppWeb.Endpoint,
   debug_errors: true,
   secret_key_base:
     System.get_env("SECRET_KEY_BASE") ||
-      :crypto.strong_rand_bytes(64) |> Base.encode64(),
+      "dev-only-secret-key-base-not-for-production-use-000000000000000000000000000000000000000000000000000000000000",
   watchers: []
 
 # ## SSL Support

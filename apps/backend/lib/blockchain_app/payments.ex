@@ -18,6 +18,7 @@ defmodule BlockchainApp.Payments do
   alias BlockchainApp.Projects.Project
   alias BlockchainApp.Repo
   alias BlockchainApp.TransactionComments.TransactionComment
+  alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
   alias BlockchainAppWeb.TransactionEvents
 
@@ -135,6 +136,7 @@ defmodule BlockchainApp.Payments do
       case Repo.insert(changeset) do
         {:ok, tx} ->
           TransactionEvents.broadcast_updated(tx)
+          Transactions.log_event(tx.id, "info", "transaction created")
           maybe_insert_comment(tx.id, comment)
 
           {:ok, %{transaction: tx, frontend_link: build_frontend_link(tx.id)}}

@@ -30,12 +30,14 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/src/hooks/useTranslations";
 import { useWallets } from "@/src/hooks/wallets";
+import { useTestnet } from "@/src/lib/environment";
 import { validateWalletAddress } from "@/src/lib/wallet-address";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
 
 export default function WalletsPage() {
   const { t } = useTranslations();
+  const testnet = useTestnet();
   const { wallets, loading, error, createWallet } = useWallets();
 
   const [networks, setNetworks] = useState([]);
@@ -50,7 +52,7 @@ export default function WalletsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetch(`${API}/api/networks`)
+    fetch(`${API}/api/networks?testnet=${testnet}`)
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
@@ -63,7 +65,7 @@ export default function WalletsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [testnet]);
 
   const networkName = (id) =>
     networks.find((network) => network.id === Number(id))?.name ?? "—";

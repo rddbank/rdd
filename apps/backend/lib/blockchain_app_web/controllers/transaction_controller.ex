@@ -6,6 +6,7 @@ defmodule BlockchainAppWeb.TransactionController do
 
   alias BlockchainApp.Payments
   alias BlockchainApp.Repo
+  alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
   alias BlockchainApp.Transactions.OnchainStatusChecker
   alias BlockchainApp.Projects.Project
@@ -30,6 +31,7 @@ defmodule BlockchainAppWeb.TransactionController do
 
       %BlockchainTransaction{} = tx ->
         if is_binary(tx.callback_url) and tx.callback_url != "" do
+          Transactions.log_event(id, "info", "callback send requested")
           Task.start(fn -> send_callback(tx) end)
           json(conn, %{status: "ok", message: "callback_scheduled"})
         else
@@ -225,7 +227,7 @@ defmodule BlockchainAppWeb.TransactionController do
             urls
           )
 
-        insert_transaction(conn, tx_params)
+        insert_transaction(conn, tx_params, nil, "signed api")
       else
         false ->
           conn
@@ -279,7 +281,7 @@ defmodule BlockchainAppWeb.TransactionController do
             urls
           )
 
-        insert_transaction(conn, tx_params, session_token(verified_address))
+        insert_transaction(conn, tx_params, session_token(verified_address), "wallet session")
       else
         {:error, _} = error ->
           render_create_error(conn, error)
@@ -429,6 +431,12 @@ defmodule BlockchainAppWeb.TransactionController do
         |> json(%{status: "error", error: "transaction_not_found"})
 
       tx ->
+        Transactions.log_event(
+          id,
+          "blockchain",
+          "status check requested via GET /transaction/:id/status"
+        )
+
         case OnchainStatusChecker.check(tx) do
           {:ok, updated_tx} ->
             json(conn, %{status: "ok", tx: updated_tx})
@@ -438,6 +446,30 @@ defmodule BlockchainAppWeb.TransactionController do
             |> put_status(500)
             |> json(%{status: "error", reason: inspect(reason)})
         end
+    end
+  end
+
+  # GET /transaction/:id/log - isolated per-transaction event log
+  def log(conn, %{"id" => id}) do
+    case Repo.get(BlockchainTransaction, id) do
+      nil ->
+        conn
+        |> put_status(404)
+        |> json(%{status: "error", error: "transaction_not_found"})
+
+      tx ->
+        entries =
+          Transactions.list_log(tx.id)
+          |> Enum.map(fn entry ->
+            %{
+              id: entry.id,
+              timestamp: DateTime.to_unix(entry.inserted_at, :second),
+              level: entry.level,
+              message: entry.message
+            }
+          end)
+
+        json(conn, %{status: "ok", entries: entries})
     end
   end
 
@@ -1032,6 +1064,7 @@ defmodule BlockchainAppWeb.TransactionController do
       |> case do
         {:ok, tx} ->
           TransactionEvents.broadcast_updated(tx)
+          Transactions.log_event(tx.id, "info", "transaction created via widget")
           {:ok, tx}
 
         {:error, changeset} ->
@@ -1053,7 +1086,7 @@ defmodule BlockchainAppWeb.TransactionController do
     end
   end
 
-  defp insert_transaction(conn, tx_params, auth_token \\ nil) do
+  defp insert_transaction(conn, tx_params, auth_token, source) do
     changeset =
       %BlockchainTransaction{}
       |> BlockchainTransaction.changeset(tx_params)
@@ -1062,6 +1095,7 @@ defmodule BlockchainAppWeb.TransactionController do
       case Repo.insert(changeset) do
         {:ok, tx} ->
           TransactionEvents.broadcast_updated(tx)
+          Transactions.log_event(tx.id, "info", "transaction created via #{source}")
 
           response = %{
             status: "ok",
@@ -1106,6 +1140,7 @@ defmodule BlockchainAppWeb.TransactionController do
       case Repo.insert(changeset) do
         {:ok, tx} ->
           TransactionEvents.broadcast_updated(tx)
+          Transactions.log_event(tx.id, "info", "transaction created via donation")
 
           # Create comment if provided
           if comment && String.trim(comment) != "" do

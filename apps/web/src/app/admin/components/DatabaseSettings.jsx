@@ -31,6 +31,8 @@ export function DatabaseSettings({ canUpdate }) {
   const [source, setSource] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testOk, setTestOk] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -73,6 +75,51 @@ export function DatabaseSettings({ canUpdate }) {
 
   function setField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setTestOk(null);
+  }
+
+  function buildPayload() {
+    return {
+      database: {
+        hostname: form.hostname,
+        port: Number(form.port) || undefined,
+        database: form.database,
+        username: form.username,
+        password: form.password,
+        pool_size: Number(form.pool_size) || undefined,
+      },
+    };
+  }
+
+  async function handleTest(event) {
+    event.preventDefault();
+    setTesting(true);
+    setError(null);
+    setTestOk(null);
+
+    try {
+      const res = await fetch(`${API}/api/admin/settings/database/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayload()),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setTestOk(false);
+        setError(data?.reason || data?.error || `HTTP ${res.status}`);
+        return;
+      }
+
+      setTestOk(true);
+      toast.success(t("admin.database.testOk"));
+    } catch (e) {
+      setTestOk(false);
+      setError(String(e));
+    } finally {
+      setTesting(false);
+    }
   }
 
   async function handleSave(event) {
@@ -84,16 +131,7 @@ export function DatabaseSettings({ canUpdate }) {
       const res = await fetch(`${API}/api/admin/settings/database`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          database: {
-            hostname: form.hostname,
-            port: Number(form.port) || undefined,
-            database: form.database,
-            username: form.username,
-            password: form.password,
-            pool_size: Number(form.pool_size) || undefined,
-          },
-        }),
+        body: JSON.stringify(buildPayload()),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -172,12 +210,29 @@ export function DatabaseSettings({ canUpdate }) {
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
+            {testOk === true && (
+              <p className="text-sm text-success">
+                {t("admin.database.testOk")}
+              </p>
+            )}
+
             {canUpdate && (
               <div className="flex items-center gap-3">
-                <Button type="submit" size="sm" disabled={saving}>
+                <Button type="submit" size="sm" disabled={saving || testing}>
                   {saving
                     ? t("admin.database.saving")
                     : t("admin.database.save")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleTest}
+                  disabled={saving || testing}
+                >
+                  {testing
+                    ? t("admin.database.testing")
+                    : t("admin.database.test")}
                 </Button>
                 <p className="text-xs text-muted-foreground">
                   {t("admin.database.restartHint")}

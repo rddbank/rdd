@@ -8,15 +8,29 @@ defmodule BlockchainAppWeb.WalletsController do
   alias BlockchainApp.Repo
   alias BlockchainApp.Wallets.Wallet
 
-  # GET /wallets - List registered wallet addresses
-  def index(conn, _params) do
-    wallets =
+  # GET /wallets - List registered wallet addresses (?testnet=true|false filters by network environment)
+  def index(conn, params) do
+    query =
       from(w in Wallet,
         order_by: w.address,
         limit: 500,
         preload: :network
       )
-      |> Repo.all()
+
+    query =
+      case testnet_param(params) do
+        nil ->
+          query
+
+        flag ->
+          from(w in query,
+            left_join: n in Network,
+            on: w.network_id == n.id,
+            where: is_nil(w.network_id) or n.testnet == ^flag
+          )
+      end
+
+    wallets = Repo.all(query)
 
     json(conn, %{
       status: "ok",
@@ -138,8 +152,17 @@ defmodule BlockchainAppWeb.WalletsController do
       id: wallet.id,
       address: wallet.address,
       network_id: wallet.network_id,
-      network_name: wallet.network && wallet.network.name
+      network_name: wallet.network && wallet.network.name,
+      network_testnet: wallet.network && wallet.network.testnet
     }
+  end
+
+  defp testnet_param(params) do
+    case params["testnet"] do
+      v when v in ["true", "1"] -> true
+      v when v in ["false", "0"] -> false
+      _ -> nil
+    end
   end
 
   defp translate_errors(changeset) do

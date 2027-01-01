@@ -8,6 +8,7 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
   alias BlockchainApp.Currencies.Currency
   alias BlockchainApp.Networks.Network
   alias BlockchainApp.Repo
+  alias BlockchainApp.Transactions
   alias BlockchainApp.Transactions.BlockchainTransaction
   alias BlockchainApp.Ton.TonClient
   alias BlockchainApp.Ton.Address
@@ -20,12 +21,21 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
       "Checking transaction status: tx_id=#{tx.id}, current_status=#{tx.status}, wallet=#{tx.wallet_address}"
     )
 
+    Transactions.log_event(tx.id, "blockchain", "on-chain status check started")
+
     check_onchain_status(tx)
   end
 
   defp check_onchain_status(%BlockchainTransaction{status: status} = tx)
        when status != "pending" do
     Logger.debug("Transaction #{tx.id} already has status #{status}, skipping check")
+
+    Transactions.log_event(
+      tx.id,
+      "debug",
+      "check skipped, transaction already #{status}"
+    )
+
     {:ok, tx}
   end
 
@@ -47,6 +57,12 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
 
             :unsupported ->
               Logger.warning("Transaction #{tx.id}: unsupported network #{network.name}")
+              Transactions.log_event(
+                tx.id,
+                "warn",
+                "unsupported network #{network.name}, on-chain check unavailable"
+              )
+
               {:error, {:unsupported_network, network.name}}
           end
         end
@@ -54,6 +70,13 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
         e ->
           Logger.error("Transaction #{tx.id}: error during status check - #{inspect(e)}")
           Logger.error("Stacktrace: #{inspect(Process.info(self(), :current_stacktrace))}")
+
+          Transactions.log_event(
+            tx.id,
+            "error",
+            "status check failed: #{Exception.message(e)}"
+          )
+
           {:error, e}
       end
 
@@ -62,6 +85,12 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
         if expired?(tx) do
           Logger.warning(
             "Transaction #{tx.id} expired, marking as failed (last check error: #{inspect(reason)})"
+          )
+
+          Transactions.log_event(
+            tx.id,
+            "warn",
+            "confirmation window expired after check error, marking failed"
           )
 
           mark_failed(tx)
@@ -88,12 +117,24 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
       "Checking TON status: wallet=#{wallet}, expected_amount=#{expected_amount}, window=#{created_at}-#{window_end}"
     )
 
+    Transactions.log_event(
+      tx.id,
+      "blockchain",
+      "querying TON API for incoming transfers to #{wallet} (window #{created_at}-#{window_end})"
+    )
+
     case ton_client().get_transactions(wallet, 50, created_at, window_end, network) do
       {:ok, decoded} ->
         address_book = Map.get(decoded, "address_book", %{})
         tx_list = extract_transactions_list(decoded)
 
         Logger.info("Extracted #{length(tx_list)} transactions from API response")
+
+        Transactions.log_event(
+          tx.id,
+          "debug",
+          "TON API returned #{length(tx_list)} candidate transactions"
+        )
 
         paid_tx =
           Enum.find(tx_list, fn tx_item ->
@@ -113,19 +154,47 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
         cond do
           is_map(paid_tx) ->
             Logger.info("Found matching transaction: #{inspect(paid_tx)}")
+
+            Transactions.log_event(
+              tx.id,
+              "info",
+              "matching payment found on-chain"
+            )
+
             mark_confirmed(tx, ton_confirm_attrs(paid_tx, address_book))
 
           now > window_end ->
             Logger.info("Time window expired, marking as failed")
+
+            Transactions.log_event(
+              tx.id,
+              "warn",
+              "confirmation window expired, no matching payment found"
+            )
+
             mark_failed(tx)
 
           true ->
             Logger.info("No matching transaction found, keeping pending status")
+
+            Transactions.log_event(
+              tx.id,
+              "debug",
+              "no matching payment yet, still pending"
+            )
+
             {:ok, tx}
         end
 
       {:error, reason} ->
         Logger.error("Error getting transactions: #{inspect(reason)}")
+
+        Transactions.log_event(
+          tx.id,
+          "error",
+          "TON API request failed: #{inspect(reason)}"
+        )
+
         {:error, reason}
     end
   rescue
@@ -174,9 +243,21 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
 
         cond do
           is_map(paid_transfer) ->
+            Transactions.log_event(
+              tx.id,
+              "info",
+              "matching jetton transfer found on-chain"
+            )
+
             mark_confirmed(tx, jetton_confirm_attrs(paid_transfer, address_book))
 
           now > window_end ->
+            Transactions.log_event(
+              tx.id,
+              "warn",
+              "confirmation window expired, no matching jetton transfer found"
+            )
+
             mark_failed(tx)
 
           true ->
@@ -184,6 +265,12 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
         end
 
       {:error, reason} ->
+        Transactions.log_event(
+          tx.id,
+          "error",
+          "jetton transfers API request failed: #{inspect(reason)}"
+        )
+
         {:error, reason}
     end
   rescue
@@ -207,6 +294,13 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
     case Repo.update(changeset) do
       {:ok, updated} ->
         Logger.info("Transaction #{tx.id} successfully updated to confirmed status")
+
+        Transactions.log_event(
+          tx.id,
+          "info",
+          "status → confirmed (tx_hash=#{updated.tx_hash})"
+        )
+
         TransactionEvents.broadcast_updated(updated)
 
         # send callback asynchronously when confirmed
@@ -225,6 +319,12 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
           "Failed to update transaction #{tx.id} to confirmed: #{inspect(changeset.errors)}"
         )
 
+        Transactions.log_event(
+          tx.id,
+          "error",
+          "failed to persist confirmed status"
+        )
+
         {:error, changeset}
     end
   end
@@ -241,6 +341,9 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
     case Repo.update(changeset) do
       {:ok, updated} ->
         Logger.info("Transaction #{tx.id} successfully updated to failed status")
+
+        Transactions.log_event(tx.id, "error", "status → failed")
+
         TransactionEvents.broadcast_updated(updated)
 
         # send callback asynchronously when failed
@@ -259,6 +362,8 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
           "Failed to update transaction #{tx.id} to failed: #{inspect(changeset.errors)}"
         )
 
+        Transactions.log_event(tx.id, "error", "failed to persist failed status")
+
         {:error, changeset}
     end
   end
@@ -266,6 +371,9 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
   defp send_callback(%BlockchainTransaction{} = tx) do
     unless BlockchainApp.URLGuard.public_url?(tx.callback_url) do
       Logger.warning("Callback to #{tx.callback_url} skipped: not a public URL")
+
+      Transactions.log_event(tx.id, "warn", "callback skipped: URL is not public")
+
       :ok
     else
       do_send_callback(tx)
@@ -289,8 +397,11 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
 
     request = Finch.build(:post, tx.callback_url, headers, body)
 
+    Transactions.log_event(tx.id, "info", "callback dispatched to #{tx.callback_url}")
+
     case Finch.request(request, BlockchainApp.Finch, receive_timeout: 5_000) do
       {:ok, %Finch.Response{status: status}} when status in 200..299 ->
+        Transactions.log_event(tx.id, "info", "callback delivered (HTTP #{status})")
         :ok
 
       {:ok, %Finch.Response{status: status, body: body}} ->
@@ -298,12 +409,30 @@ defmodule BlockchainApp.Transactions.OnchainStatusChecker do
           "Callback to #{tx.callback_url} returned status=#{status}, body=#{inspect(body)}"
         )
 
+        Transactions.log_event(
+          tx.id,
+          "warn",
+          "callback returned HTTP #{status}"
+        )
+
       {:error, reason} ->
         Logger.error("Callback to #{tx.callback_url} failed: #{inspect(reason)}")
+
+        Transactions.log_event(
+          tx.id,
+          "error",
+          "callback request failed: #{inspect(reason)}"
+        )
     end
   rescue
     e ->
       Logger.error("Failed to send callback to #{tx.callback_url}: #{inspect(e)}")
+
+      Transactions.log_event(
+        tx.id,
+        "error",
+        "callback crashed: #{Exception.message(e)}"
+      )
   end
 
   defp ton_client do

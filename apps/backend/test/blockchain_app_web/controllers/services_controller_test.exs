@@ -76,6 +76,28 @@ defmodule BlockchainAppWeb.ServicesControllerTest do
       conn = get(conn, ~p"/services?project_id=#{p.id}")
       assert json_response(conn, 200)["services"] != []
     end
+
+    test "filters by testnet environment", %{conn: conn, network: n, currency: c, project: p} do
+      testnet_service = insert_service(network: n, currency: c, project: p)
+
+      mainnet_network = insert_network(%{"name" => "TON", "testnet" => false})
+      mainnet_currency = insert_currency(network: mainnet_network)
+      mainnet_service = insert_service(network: mainnet_network, currency: mainnet_currency)
+
+      conn = get(conn, ~p"/services?testnet=true")
+      body = json_response(conn, 200)
+
+      assert Enum.map(body["services"], & &1["service_uid"]) == [
+               testnet_service.service_uid
+             ]
+
+      conn = get(conn, ~p"/services?testnet=false")
+      body = json_response(conn, 200)
+
+      assert Enum.map(body["services"], & &1["service_uid"]) == [
+               mainnet_service.service_uid
+             ]
+    end
   end
 
   describe "GET /services/:service_uid" do

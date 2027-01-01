@@ -1,6 +1,109 @@
 import { validateWalletAddress } from "../wallet-address";
 import { MOCK_WALLET } from "./config";
 import { db, networkName } from "./data";
+import { failureReasonFor } from "./failure";
+
+const statusChecks = new Map();
+const txLogs = new Map();
+
+function isoTime(ts) {
+  return ts == null ? "-" : new Date(ts * 1000).toISOString();
+}
+
+// Mirrors the backend transaction_log_entries lifecycle for transactions
+// that have no recorded events yet.
+function synthesizeBaseLog(tx) {
+  const lines = [];
+  const push = (time, level, text) =>
+    lines.push({ timestamp: time ?? null, level, message: text });
+
+  const createdTs = tx.created_at ?? tx.event_timestamp ?? null;
+  const expiresTs = tx.expiration_time ?? null;
+  const hops = Array.isArray(tx.swap_path) ? tx.swap_path : [];
+  const status = String(tx.status || "").toLowerCase();
+  const txHash =
+    typeof tx.tx_hash === "string" && !tx.tx_hash.startsWith("pending-")
+      ? tx.tx_hash
+      : null;
+  const terminalTs = tx.event_timestamp ?? createdTs;
+
+  if (createdTs != null) {
+    push(createdTs, "info", "transaction created, status=pending");
+    push(
+      createdTs,
+      "blockchain",
+      "on-chain status monitor started, poll interval 60s",
+    );
+  }
+
+  hops.forEach((hop, index) => {
+    push(
+      toSec(hop.timestamp) ?? createdTs,
+      hop.status === "failed" ? "error" : "info",
+      `swap hop ${index + 1}: ${hop.from_currency ?? "?"} → ${
+        hop.to_currency ?? "?"
+      }${hop.provider ? ` via ${hop.provider}` : ""}`,
+    );
+    if (hop.tx_hash) {
+      push(
+        toSec(hop.timestamp) ?? createdTs,
+        "blockchain",
+        `hop transaction hash ${hop.tx_hash}`,
+      );
+    }
+  });
+
+  if (txHash) {
+    push(terminalTs, "blockchain", `on-chain hash observed: ${txHash}`);
+  }
+
+  if (expiresTs != null && !["confirmed", "success"].includes(status)) {
+    push(
+      expiresTs,
+      "warn",
+      `awaiting on-chain confirmation, deadline ${isoTime(expiresTs)}`,
+    );
+  }
+
+  if (status === "confirmed" || status === "success") {
+    push(terminalTs, "info", "status → confirmed");
+  } else if (status === "failed") {
+    push(
+      terminalTs,
+      "error",
+      `status → failed: ${tx.error_message || tx.error_code || "unknown"}`,
+    );
+  } else if (status === "reverted") {
+    push(terminalTs, "error", "status → reverted");
+  } else {
+    push(terminalTs, "info", `current status: ${status || "unknown"}`);
+  }
+
+  return lines;
+}
+
+function toSec(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
+}
+
+function txLogEntries(tx) {
+  let entries = txLogs.get(tx.id);
+  if (!entries) {
+    entries = synthesizeBaseLog(tx);
+    txLogs.set(tx.id, entries);
+  }
+  return entries;
+}
+
+function appendTxLog(tx, level, message) {
+  txLogEntries(tx).push({
+    timestamp: Math.floor(Date.now() / 1000),
+    level,
+    message,
+  });
+}
 
 const PERIOD_SCALE = {
   "1h": 0.02,
@@ -50,6 +153,20 @@ function round(value) {
 
 function periodScale(period) {
   return PERIOD_SCALE[period] ?? 1;
+}
+
+function testnetParam(searchParams) {
+  const value = searchParams.get("testnet");
+  if (value === "true" || value === "1") return true;
+  if (value === "false" || value === "0") return false;
+  return null;
+}
+
+function networkTestnet(networkId) {
+  return (
+    db.networks.find((network) => network.id === Number(networkId))?.testnet ??
+    null
+  );
 }
 
 function projectTransactions(projectUid) {
@@ -164,7 +281,15 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
   // Wallets
   if (path === "/api/wallets") {
     if (verb === "GET") {
-      return ok({ status: "ok", wallets: db.wallets });
+      const flag = testnetParam(searchParams);
+      const wallets =
+        flag == null
+          ? db.wallets
+          : db.wallets.filter((wallet) => {
+              const env = networkTestnet(wallet.network_id);
+              return env == null || env === flag;
+            });
+      return ok({ status: "ok", wallets });
     }
 
     if (verb === "POST") {
@@ -221,7 +346,12 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
 
   // Networks
   if (path === "/api/networks" && verb === "GET") {
-    return ok({ networks: db.networks });
+    const flag = testnetParam(searchParams);
+    const networks =
+      flag == null
+        ? db.networks
+        : db.networks.filter((network) => network.testnet === flag);
+    return ok({ networks });
   }
 
   const currenciesMatch = path.match(/^\/api\/networks\/([^/]+)\/currencies$/);
@@ -238,8 +368,13 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
   if (walletProjectsMatch && verb === "GET") {
     const scale = periodScale(searchParams.get("period"));
     const forDonations = isDonationPage();
+    const flag = testnetParam(searchParams);
     const projects = db.projects
       .filter((project) => Boolean(project.goal) === forDonations)
+      .filter(
+        (project) =>
+          flag == null || networkTestnet(project.network_id) === flag,
+      )
       .map((project) => ({
         ...project,
         amount: round(project.amount * scale),
@@ -319,6 +454,8 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
       currency_symbol: payload.currency ?? project?.currency_symbol ?? "GRAM",
       status: "pending",
       event_timestamp: Math.floor(Date.now() / 1000),
+      created_at: Math.floor(Date.now() / 1000),
+      expiration_time: Math.floor(Date.now() / 1000) + 1800,
       from_address: payload.wallet_address ?? MOCK_WALLET,
       wallet_address: payload.wallet_address ?? MOCK_WALLET,
       network: project ? networkName(project.network_id) : "TON",
@@ -326,6 +463,7 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
     };
 
     db.transactions.unshift(transaction);
+    txLogs.set(transaction.id, synthesizeBaseLog(transaction));
 
     return ok({
       status: "ok",
@@ -343,7 +481,60 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
 
     if (!transaction) return notFound("Transaction not found");
 
+    // Mimic OnchainStatusChecker: each status poll advances live
+    // transactions one step until they reach a terminal state.
+    appendTxLog(transaction, "blockchain", "on-chain status check started");
+
+    if (
+      ["pending", "processing", "created", "new"].includes(transaction.status)
+    ) {
+      const checks = (statusChecks.get(transaction.id) || 0) + 1;
+      statusChecks.set(transaction.id, checks);
+
+      appendTxLog(
+        transaction,
+        "blockchain",
+        `querying chain for incoming transfers (poll #${checks})`,
+      );
+
+      if (transaction.status === "processing" || checks >= 2) {
+        if (Math.random() < 0.15) {
+          Object.assign(transaction, failureReasonFor(transaction.id), {
+            status: "failed",
+          });
+          appendTxLog(
+            transaction,
+            "error",
+            `status → failed: ${transaction.error_message}`,
+          );
+        } else {
+          transaction.status = "confirmed";
+          appendTxLog(transaction, "info", "status → confirmed");
+        }
+      } else {
+        transaction.status = "processing";
+        appendTxLog(transaction, "info", "status → processing");
+      }
+    } else {
+      appendTxLog(
+        transaction,
+        "debug",
+        `check skipped, transaction already ${transaction.status}`,
+      );
+    }
+
     return ok({ status: "ok", tx: transaction });
+  }
+
+  const txLogMatch = path.match(/^\/api\/transaction\/([^/]+)\/log$/);
+  if (txLogMatch && verb === "GET") {
+    const transaction = db.transactions.find(
+      (entry) => String(entry.id) === txLogMatch[1],
+    );
+
+    if (!transaction) return notFound("Transaction not found");
+
+    return ok({ status: "ok", entries: txLogEntries(transaction) });
   }
 
   const txCommentsMatch = path.match(/^\/api\/transaction\/([^/]+)\/comments$/);
@@ -370,11 +561,18 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
   // Products
   if (path === "/api/products" && verb === "GET") {
     const projectId = searchParams.get("project_id");
-    const products = projectId
+    const flag = testnetParam(searchParams);
+    let products = projectId
       ? db.products.filter(
           (product) => String(product.project_id) === projectId,
         )
       : db.products;
+
+    if (flag != null) {
+      products = products.filter(
+        (product) => networkTestnet(product.network_id) === flag,
+      );
+    }
 
     return ok({ status: "ok", products });
   }
@@ -435,11 +633,18 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
   // Services
   if (path === "/api/services" && verb === "GET") {
     const projectId = searchParams.get("project_id");
-    const services = projectId
+    const flag = testnetParam(searchParams);
+    let services = projectId
       ? db.services.filter(
           (service) => String(service.project_id) === projectId,
         )
       : db.services;
+
+    if (flag != null) {
+      services = services.filter(
+        (service) => networkTestnet(service.network_id) === flag,
+      );
+    }
 
     return ok({ status: "ok", services });
   }

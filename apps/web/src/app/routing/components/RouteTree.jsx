@@ -11,7 +11,12 @@ import {
 import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/src/hooks/useTranslations";
-import { hopProvider, providersForHop, venueKind } from "@/src/lib/swaps";
+import {
+  hopProvider,
+  isCrossNetwork,
+  providersForHop,
+  venueKind,
+} from "@/src/lib/swaps";
 
 const NODE_W = 200;
 const NODE_H = 48;
@@ -26,16 +31,24 @@ const VENUE_X = PAD + COL_GAP;
 const OUTPUT_X = PAD + COL_GAP * 2;
 
 // Venue for a hop: the deterministic provider chosen on the destination
-// network, plus whether that provider or the whole network is switched off
-// in the project settings.
-function hopVenue(from, to, disabledSwaps) {
+// network, its configured fee and whether that provider or the whole network
+// is switched off in the project settings.
+function hopVenue(from, to, disabledSwaps, venueParams) {
   const providers = providersForHop(from, to);
   const provider = hopProvider(from.key, to.key, providers);
   const off = disabledSwaps?.[to?.networkId] || [];
+  const scope = isCrossNetwork(from, to)
+    ? "cross"
+    : to?.networkId != null
+      ? String(to.networkId)
+      : null;
+  const rawFee =
+    provider && scope ? venueParams?.[scope]?.[provider]?.fee : null;
   return {
     provider,
     networkId: to?.networkId,
     networkName: to?.networkName,
+    fee: Number.isFinite(rawFee) ? rawFee : null,
     key: provider ? `${provider}@${to?.networkId ?? to?.networkName}` : null,
     providerOff: !!provider && off.includes(provider),
     networkOff:
@@ -121,6 +134,7 @@ function VenueNode({ venue, x, y, active, used, onHover }) {
       </span>
       <span className="ml-auto truncate text-[10px] text-muted-foreground">
         {kindLabel}
+        {venue.fee != null ? ` · ${venue.fee}%` : ""}
         {venue.networkName ? ` · ${venue.networkName}` : ""}
       </span>
     </div>
@@ -141,6 +155,15 @@ function pathThrough(points) {
   return d;
 }
 
+const fmtUsd = (value) =>
+  Number.isFinite(value)
+    ? value.toLocaleString(undefined, {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 4,
+      })
+    : null;
+
 // Pannable/zoomable canvas of every accepted input pair branching into every
 // payout pair. Paths run through venue nodes (DEXes and routers) resolved per
 // hop; the path matching the current simulation is highlighted, blocked paths
@@ -153,6 +176,10 @@ export default function RouteTree({
   routePairs,
   canSwap,
   disabledSwaps = {},
+  venueParams = {},
+  hops = null,
+  onPickInput,
+  onPickOutput,
 }) {
   const { t } = useTranslations();
   const viewportRef = useRef(null);
@@ -184,7 +211,7 @@ export default function RouteTree({
         }
 
         const venues = hops.map((hop) =>
-          hopVenue(hop.from, hop.to, disabledSwaps),
+          hopVenue(hop.from, hop.to, disabledSwaps, venueParams),
         );
 
         list.push({
@@ -209,6 +236,7 @@ export default function RouteTree({
     routePairs,
     canSwap,
     disabledSwaps,
+    venueParams,
   ]);
 
   // Unique venue nodes (provider on a given network) in first-seen order.
@@ -227,6 +255,7 @@ export default function RouteTree({
           provider: venue.provider,
           kind: venueKind(venue.provider),
           networkName: venue.networkName,
+          fee: venue.fee,
           disabled: venue.providerOff || venue.networkOff,
           used: edge.used,
         });
@@ -292,25 +321,29 @@ export default function RouteTree({
       py: event.clientY,
       x: view.x,
       y: view.y,
+      active: false,
     };
     suppressClickRef.current = false;
-    setPanning(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event) => {
     const drag = dragRef.current;
     if (!drag) return;
-    if (
-      Math.abs(event.clientX - drag.px) > 4 ||
-      Math.abs(event.clientY - drag.py) > 4
-    ) {
+    const dx = event.clientX - drag.px;
+    const dy = event.clientY - drag.py;
+    // Pointer capture is taken only once the gesture is a real drag; taking
+    // it on pointerdown would retarget the click away from node buttons.
+    if (!drag.active) {
+      if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4) return;
+      drag.active = true;
       suppressClickRef.current = true;
+      setPanning(true);
+      event.currentTarget.setPointerCapture(event.pointerId);
     }
     setView((v) => ({
       ...v,
-      x: drag.x + (event.clientX - drag.px),
-      y: drag.y + (event.clientY - drag.py),
+      x: drag.x + dx,
+      y: drag.y + dy,
     }));
   };
 
@@ -416,6 +449,14 @@ export default function RouteTree({
                 points.reduce((sum, p) => sum + p.y, 0) / points.length;
               const inFocus = selecting && matchesSelection(edge);
               const dimmed = selecting && !inFocus;
+              const commissionUsd =
+                edge.used && Array.isArray(hops) && hops.length > 0
+                  ? hops.reduce(
+                      (sum, hop) => sum + (hop.ok ? hop.commissionUsd || 0 : 0),
+                      0,
+                    )
+                  : null;
+              const commissionLabel = fmtUsd(commissionUsd);
               const active =
                 hoveredEdge === edge.id ||
                 edge.used ||
@@ -450,6 +491,7 @@ export default function RouteTree({
                     <title>
                       {venueLabel(edge)}
                       {edge.used ? ` · ${t("routing.treeUsed")}` : ""}
+                      {commissionLabel ? ` · ${commissionLabel}` : ""}
                       {edge.disabled ? ` · ${t("routing.treeDisabled")}` : ""}
                     </title>
                   </path>
@@ -467,6 +509,7 @@ export default function RouteTree({
                       }}
                     >
                       {venueLabel(edge)} · {t("routing.treeUsed")}
+                      {commissionLabel ? ` · ${commissionLabel}` : ""}
                     </text>
                   )}
                 </g>
@@ -483,9 +526,9 @@ export default function RouteTree({
               selected={selectedIn === input.key}
               onSelect={() => {
                 if (suppressClickRef.current) return;
-                setSelectedIn((prev) =>
-                  prev === input.key ? null : input.key,
-                );
+                const picking = selectedIn !== input.key;
+                setSelectedIn(picking ? input.key : null);
+                if (picking) onPickInput?.(input.key);
               }}
               onHover={setHoveredNode}
             />
@@ -513,9 +556,9 @@ export default function RouteTree({
               selected={selectedOut === output.key}
               onSelect={() => {
                 if (suppressClickRef.current) return;
-                setSelectedOut((prev) =>
-                  prev === output.key ? null : output.key,
-                );
+                const picking = selectedOut !== output.key;
+                setSelectedOut(picking ? output.key : null);
+                if (picking) onPickOutput?.(output.key);
               }}
               onHover={setHoveredNode}
             />

@@ -12,6 +12,9 @@ export const MOCK_NETWORKS = [
   { id: 1, name: "TON", slug: "ton", testnet: false },
   { id: 2, name: "TRON", slug: "tron", testnet: false },
   { id: 3, name: "Ethereum", slug: "ethereum", testnet: false },
+  { id: 4, name: "TON", slug: "ton", testnet: true },
+  { id: 5, name: "TRON", slug: "tron", testnet: true },
+  { id: 6, name: "Ethereum", slug: "ethereum", testnet: true },
 ];
 
 export const MOCK_CURRENCIES = {
@@ -28,6 +31,18 @@ export const MOCK_CURRENCIES = {
     { symbol: "ETH", name: "Ether", is_active: true },
     { symbol: "USDT", name: "Tether USD", is_active: true },
     { symbol: "USDC", name: "USD Coin", is_active: true },
+  ],
+  4: [
+    { symbol: "GRAM", name: "Gram", is_active: true },
+    { symbol: "USDT", name: "Tether USD", is_active: true },
+  ],
+  5: [
+    { symbol: "TRX", name: "TRON", is_active: true },
+    { symbol: "USDT", name: "Tether USD", is_active: true },
+  ],
+  6: [
+    { symbol: "ETH", name: "Ether", is_active: true },
+    { symbol: "USDT", name: "Tether USD", is_active: true },
   ],
 };
 
@@ -197,6 +212,48 @@ MOCK_PROJECTS.push(
     };
   }),
 );
+
+// Testnet environment projects: same merchant wallet, different networks.
+export const MOCK_TESTNET_PROJECTS = [
+  {
+    id: MOCK_PROJECTS.length + 1,
+    project_uid: "prj_testnet_store",
+    project_name: "Testnet Store",
+    description: "Sandbox merchant checkout on TON testnet.",
+    wallet_address: MOCK_WALLET,
+    network_id: 4,
+    currency_symbol: "GRAM",
+    network: "TON",
+    network_testnet: true,
+    min_amount: 1,
+    max_amount: 5000,
+    amount: 128.5,
+    merchant_url: "https://shop.rddbank.com/testnet",
+    created_at: iso(nowSec - 12 * DAY),
+    priceChange: 0.4,
+  },
+  {
+    id: MOCK_PROJECTS.length + 2,
+    project_uid: "prj_testnet_fund",
+    project_name: "Testnet Charity Fund",
+    description: "Sandbox donation campaign on testnet networks.",
+    wallet_address: MOCK_WALLET,
+    network_id: 5,
+    currency_symbol: "USDT",
+    network: "TRON",
+    network_testnet: true,
+    min_amount: 1,
+    max_amount: 1000,
+    goal: 5000,
+    current_amount: 640,
+    amount: 640,
+    merchant_url: "https://rddbank.com/testnet-fund",
+    created_at: iso(nowSec - 8 * DAY),
+    priceChange: -0.9,
+  },
+];
+
+MOCK_PROJECTS.push(...MOCK_TESTNET_PROJECTS);
 
 const MOCK_COUNTRIES = [
   "United States",
@@ -374,6 +431,8 @@ function makeTransaction({
     currency_symbol,
     status,
     event_timestamp: nowSec - ago,
+    created_at: nowSec - ago,
+    expiration_time: nowSec - ago + 1800,
     from_address,
     wallet_address,
     network,
@@ -1187,6 +1246,19 @@ export const MOCK_PRODUCTS = [
       }),
     ],
   },
+  {
+    id: 106,
+    product_uid: "prod_testnet_hoodie",
+    title: "Testnet Hoodie",
+    price: "10",
+    quantity: 50,
+    currency_symbol: "GRAM",
+    network_id: 4,
+    wallet_address: MOCK_WALLET,
+    project_id: MOCK_TESTNET_PROJECTS[0].id,
+    created_at: iso(nowSec - 5 * DAY),
+    transactions: [],
+  },
 ];
 
 export const MOCK_SERVICES = [
@@ -1288,6 +1360,19 @@ export const MOCK_SERVICES = [
       }),
     ],
   },
+  {
+    id: 205,
+    service_uid: "svc_testnet_integration",
+    title: "Testnet Integration",
+    price: "100",
+    quantity: 10,
+    currency_symbol: "GRAM",
+    network_id: 4,
+    wallet_address: MOCK_WALLET,
+    project_id: MOCK_TESTNET_PROJECTS[0].id,
+    created_at: iso(nowSec - 3 * DAY),
+    transactions: [],
+  },
 ];
 
 export const MOCK_WALLETS = [
@@ -1297,6 +1382,18 @@ export const MOCK_WALLETS = [
   { id: 4, address: BUYERS.ton[2], network_id: 1, network_name: "TON" },
   { id: 5, address: BUYERS.tron, network_id: 2, network_name: "TRON" },
   { id: 6, address: BUYERS.eth, network_id: 3, network_name: "Ethereum" },
+  {
+    id: 7,
+    address: "kQTestnetMerchantMockTONAddress0000000000000000000000",
+    network_id: 4,
+    network_name: "TON",
+  },
+  {
+    id: 8,
+    address: "TTestnetMerchantMockTRONAddress000000000000000000000",
+    network_id: 5,
+    network_name: "TRON",
+  },
 ];
 
 export const MOCK_WIDGETS = [

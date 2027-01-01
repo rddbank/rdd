@@ -124,4 +124,41 @@ defmodule BlockchainAppWeb.AdminControllerTest do
       assert body["database"]["source"] in ["default", "override"]
     end
   end
+
+  describe "POST /admin/settings/database/test" do
+    test "connects with the current settings", %{conn: conn} do
+      current = get(conn, "/admin/settings/database") |> json_response(200)
+      db = current["database"]
+
+      attrs = %{
+        "hostname" => db["hostname"],
+        "port" => db["port"],
+        "database" => db["database"],
+        "username" => db["username"]
+      }
+
+      conn =
+        conn
+        |> recycle()
+        |> post("/admin/settings/database/test", %{"database" => attrs})
+
+      assert json_response(conn, 200)["connected"] == true
+    end
+
+    test "rejects unreachable settings", %{conn: conn} do
+      attrs = %{
+        "hostname" => "127.0.0.1",
+        "port" => 1,
+        "database" => "blockchain_test",
+        "username" => "postgres"
+      }
+
+      conn =
+        conn
+        |> recycle()
+        |> post("/admin/settings/database/test", %{"database" => attrs})
+
+      assert json_response(conn, 422)["error"] == "database_test_failed"
+    end
+  end
 end

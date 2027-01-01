@@ -47,7 +47,7 @@ defmodule BlockchainApp.Auth.WalletSession do
         address
 
       :error ->
-        if ton_proof_enabled?() do
+        if ton_proof_enabled?() or admin_password_gate?() do
           nil
         else
           legacy_wallet_address(conn)
@@ -116,6 +116,15 @@ defmodule BlockchainApp.Auth.WalletSession do
   end
 
   defp ton_proof_enabled?, do: Application.get_env(:blockchain_app, :ton_proof_enabled, true)
+
+  # Once an admin password is configured on a ton_proof-disabled deployment,
+  # the bare x-wallet-address header is no longer proof of identity: callers
+  # must present a session token issued by the password login.
+  defp admin_password_gate? do
+    BlockchainApp.Admin.Password.gate_enabled?()
+  rescue
+    _ -> false
+  end
 
   defp legacy_wallet_address(conn) do
     case Plug.Conn.get_req_header(conn, "x-wallet-address") do

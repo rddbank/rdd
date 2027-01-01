@@ -16,6 +16,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslations } from "@/src/hooks/useTranslations";
+import {
+  adminPasswordGateRelevant,
+  fetchAdminPasswordStatus,
+  loginAdminPassword,
+  setupAdminPassword,
+} from "@/src/lib/admin-password";
+import { DEV_WALLET_ENABLED } from "@/src/lib/dev-wallet";
 import { getTonProofItem, markWalletAuthed } from "@/src/lib/ton-proof";
 import { validateWalletAddress } from "@/src/lib/wallet-address";
 import { getWalletSetup, markWalletSetup } from "@/src/lib/wallet-setup";
@@ -43,7 +50,37 @@ export default function AuthPage() {
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualError, setManualError] = useState(null);
 
+  // Local backend admin password: "setup" on first run, "login" afterwards.
+  const [pwMode, setPwMode] = useState(null);
+  const [pwPassword, setPwPassword] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwError, setPwError] = useState(null);
+  const [pwSubmitting, setPwSubmitting] = useState(false);
+
   const proofItem = getTonProofItem(wallet);
+
+  useEffect(() => {
+    if (!adminPasswordGateRelevant()) {
+      setPwMode("none");
+      return;
+    }
+    let cancelled = false;
+
+    fetchAdminPasswordStatus().then((status) => {
+      if (cancelled) return;
+      if (!status) {
+        setPwMode("none");
+        return;
+      }
+      if (status.gate_enabled) setPwMode("login");
+      else if (status.setup_allowed && !status.password_set) setPwMode("setup");
+      else setPwMode("none");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,9 +218,138 @@ export default function AuthPage() {
     }
   };
 
+  const handlePasswordSubmit = async () => {
+    setPwError(null);
+
+    if (pwMode === "setup") {
+      if (pwPassword.length < 8) {
+        setPwError(t("auth.passwordTooShort"));
+        return;
+      }
+      if (pwPassword !== pwConfirm) {
+        setPwError(t("auth.passwordMismatch"));
+        return;
+      }
+    }
+
+    if (!pwPassword) {
+      setPwError(t("auth.passwordPlaceholder"));
+      return;
+    }
+
+    setPwSubmitting(true);
+    try {
+      const data =
+        pwMode === "setup"
+          ? await setupAdminPassword(pwPassword)
+          : await loginAdminPassword(pwPassword);
+
+      if (!DEV_WALLET_ENABLED && data?.address) {
+        markWalletSetup({ method: "manual", address: data.address });
+      }
+
+      const lastPage = localStorage.getItem("lastPage") || "/";
+      router.push(lastPage);
+    } catch (err) {
+      setPwError(
+        err?.code === "invalid_password"
+          ? t("auth.invalidPassword")
+          : err?.code === "password_too_short"
+            ? t("auth.passwordTooShort")
+            : err?.message || "Failed",
+      );
+    } finally {
+      setPwSubmitting(false);
+    }
+  };
+
   const verifying = Boolean(wallet && proofItem && !pageError);
   const connectedWithoutProof = Boolean(wallet && !proofItem);
   const error = pageError || proofError;
+  const passwordMode = pwMode === "setup" || pwMode === "login";
+
+  // Wait for the backend password status before showing any sign-in UI.
+  if (pwMode === null && adminPasswordGateRelevant()) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (passwordMode) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-md gap-6 px-6 py-8 sm:px-8">
+          <div className="space-y-2 text-center">
+            <h1 className="text-lg font-medium text-foreground">
+              {t("auth.adminPasswordTitle")}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                pwMode === "setup"
+                  ? "auth.adminPasswordSetupSubtitle"
+                  : "auth.adminPasswordLoginSubtitle",
+              )}
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <Input
+              type="password"
+              autoFocus
+              placeholder={t("auth.passwordPlaceholder")}
+              value={pwPassword}
+              onChange={(e) => setPwPassword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handlePasswordSubmit();
+                }
+              }}
+            />
+
+            {pwMode === "setup" && (
+              <Input
+                type="password"
+                placeholder={t("auth.passwordConfirmPlaceholder")}
+                value={pwConfirm}
+                onChange={(e) => setPwConfirm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handlePasswordSubmit();
+                  }
+                }}
+              />
+            )}
+
+            {pwError
+              ? <p className="text-center text-sm text-destructive">
+                  {pwError}
+                </p>
+              : null}
+
+            <Button
+              className="w-full"
+              size="lg"
+              onClick={handlePasswordSubmit}
+              disabled={pwSubmitting || !pwPassword}
+            >
+              {pwSubmitting
+                ? <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {t("auth.connecting")}
+                  </>
+                : pwMode === "setup"
+                  ? t("auth.createPasswordButton")
+                  : t("auth.loginPasswordButton")}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">

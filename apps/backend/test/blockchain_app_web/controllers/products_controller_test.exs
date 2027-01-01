@@ -71,6 +71,28 @@ defmodule BlockchainAppWeb.ProductsControllerTest do
       assert [%{"product_uid" => uid}] = body["products"]
       assert uid == product.product_uid
     end
+
+    test "filters by testnet environment", %{conn: conn, network: n, currency: c, project: p} do
+      testnet_product = insert_product(network: n, currency: c, project: p)
+
+      mainnet_network = insert_network(%{"name" => "TON", "testnet" => false})
+      mainnet_currency = insert_currency(network: mainnet_network)
+      mainnet_product = insert_product(network: mainnet_network, currency: mainnet_currency)
+
+      conn = get(conn, ~p"/products?testnet=true")
+      body = json_response(conn, 200)
+
+      assert Enum.map(body["products"], & &1["product_uid"]) == [
+               testnet_product.product_uid
+             ]
+
+      conn = get(conn, ~p"/products?testnet=false")
+      body = json_response(conn, 200)
+
+      assert Enum.map(body["products"], & &1["product_uid"]) == [
+               mainnet_product.product_uid
+             ]
+    end
   end
 
   describe "GET /products/:product_uid" do

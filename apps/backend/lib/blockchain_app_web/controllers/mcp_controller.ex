@@ -4,12 +4,24 @@ defmodule BlockchainAppWeb.McpController do
   alias BlockchainApp.Admin
   alias BlockchainApp.Auth.WalletSession
   alias BlockchainApp.Mcp
+  alias BlockchainApp.McpTokens
 
   @protocol_version Mcp.protocol_version()
 
-  # POST /admin/mcp - JSON-RPC endpoint for read-only MCP tools.
-  def call(conn, _params) do
-    wallet = WalletSession.wallet_address(conn)
+  # POST /admin/mcp - JSON-RPC endpoint for MCP tools (all environments).
+  # POST /admin/mcp/testnet|mainnet - same endpoint scoped to one environment.
+  #
+  # Callers authenticate either with a dedicated MCP bearer token
+  # (`rdmcp_…`, see BlockchainApp.McpTokens) or with a regular wallet session
+  # token; both resolve to a wallet whose permission mask gates the tools.
+  def invoke(conn, _params), do: handle_call(conn, nil)
+
+  def invoke_testnet(conn, _params), do: handle_call(conn, true)
+
+  def invoke_mainnet(conn, _params), do: handle_call(conn, false)
+
+  defp handle_call(conn, testnet) do
+    wallet = caller_wallet(conn)
     mask = Admin.permissions_for(wallet)
 
     cond do
@@ -20,7 +32,24 @@ defmodule BlockchainAppWeb.McpController do
         forbidden(conn, 403, "forbidden")
 
       true ->
-        handle_payload(conn, conn.body_params, %{wallet: wallet, mask: mask})
+        handle_payload(conn, conn.body_params, %{
+          wallet: wallet,
+          mask: mask,
+          testnet: testnet
+        })
+    end
+  end
+
+  defp caller_wallet(conn) do
+    case Plug.Conn.get_req_header(conn, "authorization") do
+      ["Bearer " <> token | _] ->
+        case McpTokens.verify_token(token) do
+          {:ok, wallet} -> wallet
+          :error -> WalletSession.wallet_address(conn)
+        end
+
+      _ ->
+        WalletSession.wallet_address(conn)
     end
   end
 
@@ -80,12 +109,13 @@ defmodule BlockchainAppWeb.McpController do
     %{jsonrpc: "2.0", id: nil, error: %{code: -32600, message: "Invalid Request"}}
   end
 
-  defp dispatch("initialize", _params, _ctx) do
+  defp dispatch("initialize", _params, ctx) do
     {:ok,
      %{
        protocolVersion: @protocol_version,
        capabilities: %{tools: %{listChanged: false}},
-       serverInfo: Mcp.server_info()
+       serverInfo: Mcp.server_info(),
+       environment: environment_name(ctx)
      }}
   end
 
@@ -118,6 +148,10 @@ defmodule BlockchainAppWeb.McpController do
   defp dispatch("prompts/list", _params, _ctx), do: {:ok, %{prompts: []}}
 
   defp dispatch(_method, _params, _ctx), do: {:error, -32601, "Method not found"}
+
+  defp environment_name(%{testnet: true}), do: "testnet"
+  defp environment_name(%{testnet: false}), do: "mainnet"
+  defp environment_name(_), do: "all"
 
   defp forbidden(conn, status, error) do
     body = Jason.encode!(%{status: "error", error: error})

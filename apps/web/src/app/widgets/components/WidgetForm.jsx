@@ -20,18 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { BILLING_PERIODS, WIDGET_TYPES } from "@/src/hooks/widgets";
-import { widgetTypeLabel } from "./WidgetsTable";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "";
-
-const TYPE_HINTS = {
-  payment_link: "A shareable URL that opens the hosted checkout page.",
-  pay_button: "A fixed-price button for your site — payer clicks and pays.",
-  paywall:
-    "Gates content behind a one-time payment; payer returns to your content URL after paying.",
-  subscription: "Recurring payment at a fixed price and billing period.",
-};
 
 export function WidgetForm({
   open,
@@ -74,35 +64,12 @@ export function WidgetForm({
     loadCurrencies();
   }, [networkId]);
 
-  const isSubscription = form.type === "subscription";
-  const isPaywall = form.type === "paywall";
-  const needsAmount = isSubscription;
-
   return (
     <Form
       open={open}
       onOpenChange={onOpenChange}
       title={isEditing ? "Edit Widget" : "New Widget"}
     >
-      <FormField label="Type">
-        <Select
-          value={form.type}
-          onValueChange={(value) => setField("type", value)}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {WIDGET_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>
-                {widgetTypeLabel(type)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">{TYPE_HINTS[form.type]}</p>
-      </FormField>
-
       <FormField label="Title">
         <Input
           placeholder="e.g. Premium access, Coffee donation"
@@ -121,15 +88,12 @@ export function WidgetForm({
       </FormField>
 
       <div className="flex flex-row gap-4 w-full">
-        <FormField
-          label={needsAmount ? "Price" : "Fixed price (optional)"}
-          className="flex-1 min-w-0"
-        >
+        <FormField label="Fixed price (optional)" className="flex-1 min-w-0">
           <Input
             type="number"
             min="0"
             step="any"
-            placeholder={needsAmount ? "Required" : "Empty = payer chooses"}
+            placeholder="Empty = payer chooses"
             value={form.amount}
             onChange={(e) => setField("amount", e.target.value)}
           />
@@ -172,40 +136,6 @@ export function WidgetForm({
           </Select>
         </FormField>
       </div>
-
-      {isSubscription && (
-        <FormField label="Billing period">
-          <Select
-            value={form.billingPeriod}
-            onValueChange={(value) => setField("billingPeriod", value)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BILLING_PERIODS.map((period) => (
-                <SelectItem key={period} value={period}>
-                  Every {period}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
-      )}
-
-      {isPaywall && (
-        <FormField
-          label="Content URL"
-          description="Where the payer lands after successful payment"
-        >
-          <Input
-            type="url"
-            placeholder="https://yoursite.com/premium/article"
-            value={form.contentUrl}
-            onChange={(e) => setField("contentUrl", e.target.value)}
-          />
-        </FormField>
-      )}
 
       <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
         <div className="flex items-center justify-between gap-3">

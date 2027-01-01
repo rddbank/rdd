@@ -5,6 +5,7 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const walletAddress = searchParams.get("wallet_address");
   const projectId = searchParams.get("project_id");
+  const testnet = searchParams.get("testnet");
 
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
@@ -12,6 +13,7 @@ export async function GET(request) {
 
     if (walletAddress) params.append("wallet_address", walletAddress);
     if (projectId) params.append("project_id", projectId);
+    if (testnet) params.append("testnet", testnet);
 
     const res = await fetch(`${apiUrl}/api/products?${params.toString()}`, {
       headers: walletHeaders(request),

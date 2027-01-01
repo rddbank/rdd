@@ -45,3 +45,6 @@ npm-debug.log
 
 # Runtime platform settings written from the admin dashboard
 /priv/platform_settings.json
+
+# Runtime AI settings written from the admin dashboard (may contain an API key)
+/priv/ai_settings.json

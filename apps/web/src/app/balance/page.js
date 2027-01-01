@@ -28,6 +28,7 @@ import { useCurrencyRates } from "@/src/hooks/useCurrencyRates";
 import { useProjects } from "@/src/hooks/useProjects";
 import { useTableSort } from "@/src/hooks/useTableSort";
 import { useTranslations } from "@/src/hooks/useTranslations";
+import { useTestnet } from "@/src/lib/environment";
 
 const periods = [
   { label: "1H", value: "1h" },
@@ -43,6 +44,7 @@ export default function ProjectsTable({
 }) {
   const tonAddress = useAppWallet();
   const walletAddress = walletAddressProp || tonAddress;
+  const testnet = useTestnet();
   const { t, currentLocale } = useTranslations();
   const {
     projects,
@@ -110,7 +112,7 @@ export default function ProjectsTable({
         const res = await fetch(
           `${apiUrl}/api/projects/wallet/${encodeURIComponent(
             walletAddress,
-          )}?period=${period}`,
+          )}?period=${period}&testnet=${testnet}`,
           { signal: controller.signal },
         );
 
@@ -147,7 +149,13 @@ export default function ProjectsTable({
 
     load();
     return () => controller.abort();
-  }, [walletAddress, period, selectedProject?.project_uid, setProjects]);
+  }, [
+    walletAddress,
+    period,
+    testnet,
+    selectedProject?.project_uid,
+    setProjects,
+  ]);
 
   return (
     <>
