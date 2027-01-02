@@ -275,16 +275,36 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
 
   // Health
   if (path === "/api/health" && verb === "GET") {
-    return ok({ status: "ok", mode: "mock", version: "0.0.0" });
+    return ok({ status: "ok", mode: "mock", version: "0.1.0" });
   }
 
-  if (path === "/api/admin/settings/versions" && verb === "GET") {
+  if (
+    (path === "/api/version" || path === "/api/admin/settings/versions") &&
+    verb === "GET"
+  ) {
     return ok({
       status: "ok",
-      current: "0.0.0",
+      current: "0.1.0",
       codename: "mock",
-      app_version: "0.0.0",
-      releases: [],
+      app_version: "0.1.0",
+      releases: [
+        {
+          version: "0.1.0",
+          date: "2026-11-28",
+          title: "Initial release",
+          url: "https://github.com/rddbank/rdd/releases/tag/v0.1.0",
+          changes: [
+            {
+              type: "added",
+              text: "Dashboard admin, payment checkout, Phoenix API",
+            },
+            {
+              type: "added",
+              text: "Version API endpoint and admin Version tab",
+            },
+          ],
+        },
+      ],
     });
   }
 

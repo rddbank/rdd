@@ -106,7 +106,10 @@ npm run release -- patch --notes "Fixed login redirect\nAdded export button"
 
 The script refuses a dirty working tree, so commit your changes first. It
 updates the files above, commits `release: <version>` and creates the
-annotated tag. Push the commit and tag when ready:
+annotated tag. Each release also records a `url` pointing at its GitHub
+Release page (derived from the `origin` remote). Pushing the tag triggers the
+`Release` workflow, which publishes the GitHub Release with notes taken from
+the matching `CHANGELOG.md` section:
 
 ```bash
 git push && git push --tags

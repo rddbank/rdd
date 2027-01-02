@@ -14,6 +14,7 @@ defmodule BlockchainApp.Releases do
           version: String.t(),
           date: String.t() | nil,
           title: String.t() | nil,
+          url: String.t() | nil,
           changes: [{String.t(), String.t()}]
         }
 
@@ -74,6 +75,7 @@ defmodule BlockchainApp.Releases do
       version: release["version"],
       date: release["date"],
       title: release["title"],
+      url: release["url"],
       changes: normalize_changes(release["changes"])
     }
   end

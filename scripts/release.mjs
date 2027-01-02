@@ -178,8 +178,16 @@ const nextVersionFile = {
   ...versionFile,
   current: next,
   releases: [
-    { version: next, date, title: option("title") || "", changes: notes },
-    ...versionFile.releases,
+    ...[next, ...versionFile.releases.map((release) => release.version)].map(
+      (version, index) => {
+        const url = githubReleaseUrl(version);
+        const base =
+          index === 0
+            ? { version: next, date, title: option("title") || "", changes: notes }
+            : versionFile.releases[index - 1];
+        return url ? { ...base, url } : base;
+      },
+    ),
   ],
 };
 
@@ -214,6 +222,26 @@ const writes = new Map([
 const dryRun = flags.has("--dry-run");
 const tag = `v${next}`;
 const git = (gitArgs) => execFileSync("git", gitArgs, { cwd: root, encoding: "utf8" }).trim();
+
+// GitHub release page URL for a version, derived from the origin remote.
+// Returns null for non-GitHub remotes or when git is unavailable.
+function githubReleaseUrl(version) {
+  let remote;
+  try {
+    remote = execFileSync("git", ["remote", "get-url", "origin"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return null;
+  }
+  const match = /^(?:git@github\.com:|https:\/\/github\.com\/)([^/]+)\/([^/]+?)(?:\.git)?$/.exec(
+    remote.trim(),
+  );
+  if (!match) return null;
+  const [, owner, repo] = match;
+  return `https://github.com/${owner}/${repo}/releases/tag/v${version}`;
+}
 
 console.log(`${dryRun ? "[dry-run] " : ""}Release ${current} -> ${next} (${date})`);
 for (const change of notes) console.log(`  - [${change.type}] ${change.text}`);

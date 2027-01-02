@@ -567,6 +567,7 @@ export const en = {
       empty: "No releases published yet",
       noChanges: "No changelog entries",
       toggle: "Toggle release notes",
+      githubRelease: "Open GitHub release",
       types: {
         added: "Added",
         changed: "Changed",

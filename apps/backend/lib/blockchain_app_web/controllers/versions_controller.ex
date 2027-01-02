@@ -18,6 +18,7 @@ defmodule BlockchainAppWeb.VersionsController do
             version: release.version,
             date: release.date,
             title: release.title,
+            url: release.url,
             changes: Enum.map(release.changes, fn {type, text} -> %{type: type, text: text} end)
           }
         end)

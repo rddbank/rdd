@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -187,6 +187,19 @@ export function Versions() {
                                   <Badge variant="secondary">
                                     {t("admin.versions.current")}
                                   </Badge>
+                                )}
+                                {release.url && (
+                                  <a
+                                    href={release.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label={t(
+                                      "admin.versions.githubRelease",
+                                    )}
+                                    className="text-muted-foreground hover:text-foreground"
+                                  >
+                                    <ExternalLink className="size-3.5" />
+                                  </a>
                                 )}
                               </span>
                             </TableCell>
