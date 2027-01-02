@@ -19,6 +19,7 @@
     "format": "npm run format --workspace=web",
     "backend:setup": "cd apps/backend && mix deps.get && mix ecto.setup",
     "backend:dev": "cd apps/backend && mix phx.server",
-    "backend:test": "cd apps/backend && mix test"
+    "backend:test": "cd apps/backend && mix test",
+    "release": "node scripts/release.mjs"
   }
 }

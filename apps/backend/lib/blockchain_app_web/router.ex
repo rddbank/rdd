@@ -207,6 +207,7 @@ defmodule BlockchainAppWeb.Router do
       pipe_through :perm_settings_read
       get "/database", BlockchainAppWeb.AdminController, :show_database
       get "/platform", BlockchainAppWeb.AdminController, :show_platform
+      get "/versions", BlockchainAppWeb.VersionsController, :index
       get "/ai", BlockchainAppWeb.AIController, :show_settings
       get "/ai/models", BlockchainAppWeb.AIController, :models
     end

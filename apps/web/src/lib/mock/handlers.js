@@ -275,7 +275,17 @@ export async function handleMockRequest(pathname, searchParams, method, body) {
 
   // Health
   if (path === "/api/health" && verb === "GET") {
-    return ok({ status: "ok", mode: "mock" });
+    return ok({ status: "ok", mode: "mock", version: "0.0.0" });
+  }
+
+  if (path === "/api/admin/settings/versions" && verb === "GET") {
+    return ok({
+      status: "ok",
+      current: "0.0.0",
+      codename: "mock",
+      app_version: "0.0.0",
+      releases: [],
+    });
   }
 
   // Wallets

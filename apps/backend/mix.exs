@@ -1,10 +1,12 @@
 defmodule BlockchainApp.MixProject do
   use Mix.Project
 
+  Code.eval_file(Path.expand("lib/blockchain_app/version.exs", __DIR__))
+
   def project do
     [
       app: :blockchain_app,
-      version: "0.1.0",
+      version: BlockchainApp.Version.current(),
       elixir: "~> 1.14",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,

@@ -10,16 +10,19 @@ RUN apt-get update -y \
 
 ENV MIX_ENV=prod
 
-COPY mix.exs mix.lock ./
-COPY config ./config
+# Build context is the monorepo root so the root VERSION.json release manifest
+# is available at compile time: docker build -f apps/backend/Dockerfile .
+COPY VERSION.json ./
+COPY apps/backend/mix.exs apps/backend/mix.lock ./apps/backend/
+COPY apps/backend/config ./apps/backend/config
 RUN mix local.hex --force && mix local.rebar --force
-RUN mix deps.get --only prod
-RUN mix deps.compile
+RUN cd apps/backend && mix deps.get --only prod
+RUN cd apps/backend && mix deps.compile
 
-COPY lib ./lib
-COPY priv ./priv
-RUN mix compile
-RUN mix release
+COPY apps/backend/lib ./apps/backend/lib
+COPY apps/backend/priv ./apps/backend/priv
+RUN cd apps/backend && mix compile
+RUN cd apps/backend && mix release
 
 # ---- Runtime ----
 FROM debian:bookworm-slim AS runtime

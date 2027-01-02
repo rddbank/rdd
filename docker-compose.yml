@@ -52,7 +52,9 @@ services:
 
   backend-migrate:
     image: red-diamond-backend:latest
-    build: ./apps/backend
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy

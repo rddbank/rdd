@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "current": "0.1.0",
+  "codename": "Red Diamond",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "date": "2026-11-28",
+      "title": "Initial release",
+      "changes": [
+        { "type": "added", "text": "Dashboard admin, payment checkout, Phoenix API and documentation" },
+        { "type": "added", "text": "Version API endpoint and admin Version tab" }
+      ]
+    }
+  ]
+}

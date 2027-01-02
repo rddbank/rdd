@@ -91,6 +91,13 @@ The backend must only be reachable inside the network — Caddy faces outward. `
 
 Manual dump: `docker compose exec postgres-backup /backup.sh` or `docker compose exec postgres pg_dump -U postgres blockchain > dump.sql`.
 
+## Versioning
+
+Releases follow Semantic Versioning and are tracked in `VERSION.json` (shown in
+the dashboard under **Admin → Version**). See
+[CONTRIBUTING.md](CONTRIBUTING.md#versioning-and-releases) for how to cut a
+release with `npm run release`.
+
 ## Documentation
 
 - `apps/web/AGENTS.md` — dashboard rules and conventions

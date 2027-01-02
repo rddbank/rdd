@@ -550,6 +550,31 @@ export const en = {
       deleteTitle: "Delete user?",
       deleteHint: "All permissions for this wallet will be revoked:",
     },
+    versions: {
+      title: "Version",
+      description:
+        "Current platform version and the release history from VERSION.json.",
+      refresh: "Refresh",
+      refreshed: "Versions refreshed",
+      currentVersion: "Current version",
+      appVersion: "API build",
+      codename: "Codename",
+      version: "Version",
+      date: "Date",
+      releaseTitle: "Title",
+      updates: "Updates",
+      current: "Current",
+      empty: "No releases published yet",
+      noChanges: "No changelog entries",
+      toggle: "Toggle release notes",
+      types: {
+        added: "Added",
+        changed: "Changed",
+        fixed: "Fixed",
+        removed: "Removed",
+        security: "Security",
+      },
+    },
   },
 
   // Validation errors

@@ -21,23 +21,49 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: dorny/paths-filter@v3
+      # dorny/paths-filter does not support SHA-256 repositories (commit SHAs are 64 hex chars,
+      # but its isGitSha check only accepts 40). Detect changes with plain git instead.
+      - name: Detect changes
         id: filter
-        with:
-          filters: |
-            web:
-              - 'apps/web/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - '.github/workflows/ci.yml'
-            pay:
-              - 'apps/pay/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - '.github/workflows/ci.yml'
-            backend:
-              - 'apps/backend/**'
-              - '.github/workflows/ci.yml'
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="$(git merge-base "$PR_BASE_SHA" HEAD)..HEAD"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            RANGE="$BEFORE_SHA..$HEAD_SHA"
+          else
+            RANGE="HEAD~1..HEAD"
+          fi
+
+          git diff --name-only "$RANGE" > changed-files.txt
+          cat changed-files.txt
+
+          web=false; pay=false; backend=false
+          while IFS= read -r f; do
+            case "$f" in
+              apps/web/*|package.json|package-lock.json|VERSION.json|.github/workflows/ci.yml) web=true ;;
+            esac
+            case "$f" in
+              apps/pay/*|package.json|package-lock.json|VERSION.json|.github/workflows/ci.yml) pay=true ;;
+            esac
+            case "$f" in
+              apps/backend/*|VERSION.json|.github/workflows/ci.yml) backend=true ;;
+            esac
+          done < changed-files.txt
+
+          {
+            echo "web=$web"
+            echo "pay=$pay"
+            echo "backend=$backend"
+          } >> "$GITHUB_OUTPUT"
 
   web:
     name: Web

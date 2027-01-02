@@ -88,6 +88,38 @@ it automatically (`ecto.create --quiet`, `ecto.migrate --quiet`).
 E2E tests live in `e2e/` (Playwright) and require the stack running — see
 `.env.e2e` and the CI workflow `.github/workflows/ci.yml`.
 
+## Versioning and releases
+
+The repository is versioned with [Semantic Versioning](https://semver.org/).
+`VERSION.json` at the root is the single source of truth: it holds `current`
+and the release history shown in the dashboard (**Admin → Version**). The same
+version is compiled into the Phoenix backend (`apps/backend/mix.exs`) and
+mirrored into every `package.json`, `package-lock.json`, `CHANGELOG.md` (which
+is generated from `VERSION.json`) and the git tag `v<version>`.
+
+To publish a release:
+
+```bash
+npm run release -- patch --notes "Fixed login redirect\nAdded export button"
+# or: node scripts/release.mjs minor --notes-file notes.md --no-tag --dry-run
+```
+
+The script refuses a dirty working tree, so commit your changes first. It
+updates the files above, commits `release: <version>` and creates the
+annotated tag. Push the commit and tag when ready:
+
+```bash
+git push && git push --tags
+```
+
+Changelog bullets are grouped under `Added`, `Changed`, `Fixed`, `Removed` and
+`Security` in `CHANGELOG.md`; prefix a bullet with `fixed:`, `changed:`,
+`removed:` or `security:` to file it under that group, otherwise it is `Added`.
+
+Runtime endpoints: `GET /api/health` returns `version`, and
+`GET /api/admin/settings/versions` (requires the `settings:read` permission)
+returns the current version plus the release history.
+
 ## Pull requests
 
 - Keep changes focused; one logical change per PR.

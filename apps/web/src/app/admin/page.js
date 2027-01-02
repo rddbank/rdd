@@ -10,6 +10,7 @@ import {
   McpServer,
   PlatformSettings,
   UsersPermissions,
+  Versions,
 } from "@/src/app/admin/components";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useTranslations } from "@/src/hooks/useTranslations";
@@ -56,6 +57,7 @@ export default function AdminPage() {
   const showMcp =
     admin || PERMISSION_RESOURCES.some((resource) => can(resource, "read"));
   const showAi = can("settings", "read") || can("settings", "update");
+  const showVersions = can("settings", "read") || can("settings", "update");
 
   const defaultTab = showDatabase
     ? "platform"
@@ -63,7 +65,9 @@ export default function AdminPage() {
       ? "apikeys"
       : showUsers
         ? "users"
-        : "mcp";
+        : showVersions
+          ? "versions"
+          : "mcp";
 
   return (
     <PageReveal>
@@ -92,6 +96,11 @@ export default function AdminPage() {
           )}
           {showAi && (
             <TabsTrigger value="ai">{t("admin.ai.title")}</TabsTrigger>
+          )}
+          {showVersions && (
+            <TabsTrigger value="versions">
+              {t("admin.versions.title")}
+            </TabsTrigger>
           )}
         </TabsList>
 
@@ -132,6 +141,11 @@ export default function AdminPage() {
           {showAi && (
             <TabsContent value="ai" className="mt-0">
               <AISettings canUpdate={can("settings", "update")} />
+            </TabsContent>
+          )}
+          {showVersions && (
+            <TabsContent value="versions" className="mt-0">
+              <Versions />
             </TabsContent>
           )}
         </div>

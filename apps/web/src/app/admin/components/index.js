@@ -5,3 +5,4 @@ export { McpServer } from "./McpServer";
 export { PermissionMatrix } from "./PermissionMatrix";
 export { PlatformSettings } from "./PlatformSettings";
 export { UsersPermissions } from "./UsersPermissions";
+export { Versions } from "./Versions";
